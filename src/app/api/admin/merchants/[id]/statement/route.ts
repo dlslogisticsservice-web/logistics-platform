@@ -1,0 +1,32 @@
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const organizationId = request.headers.get('x-organization-id');
+    if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
+    
+    const { id } = await context.params;
+
+    const merchant = await prisma.merchant.findUnique({
+      where: { id, organizationId },
+      include: {
+         orders: {
+            orderBy: { createdAt: 'desc' }
+         }
+      }
+    });
+
+    if (!merchant) {
+       return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
+    }
+
+    const wallet = await prisma.wallet.findFirst({
+        where: { ownerId: merchant.id, ownerType: 'MERCHANT' }
+    });
+
+    return NextResponse.json({ success: true, data: { ...merchant, wallet } });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+  }
+}

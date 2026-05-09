@@ -1,0 +1,176 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { apiError, apiSuccess } from '@/lib/apiResponse';
+import { getErrorMessage } from '@/lib/getErrorMessage';
+import { OrderService } from '@/services/order.service';
+import prisma from '@/lib/prisma';
+import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
+import { checkOrderLimit, LimitError } from '@/lib/billing/limits';
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    console.log("[Orders] ORDER PAYLOAD RECEIVED:", JSON.stringify(body, null, 2));
+    const tenantContext = await getTenantContext(request);
+    const incomingMerchantId = String(body?.merchantId || '').trim();
+    console.log('[Orders] Incoming merchantId:', incomingMerchantId || '(empty)');
+
+    // Dynamically resolve organization from DB (Production-ready)
+    const org = tenantContext.organizationId
+      ? await prisma.organization.findUnique({ where: { id: tenantContext.organizationId } })
+      : await prisma.organization.findFirst();
+
+    if (!org) {
+      console.warn("[Orders] Cannot create order: Missing organization or merchant.");
+      return NextResponse.json({ success: false, message: "Missing organization." }, { status: 400 });
+    }
+
+    // Always scope order creation to current tenant organization when available.
+    const resolvedOrganizationId = tenantContext.organizationId || body.organizationId || org.id;
+
+    // Validate merchant and enforce same-organization ownership.
+    let resolvedMerchant = null as null | { id: string; organizationId: string | null };
+
+    if (incomingMerchantId) {
+      resolvedMerchant = await prisma.merchant.findFirst({
+        where: {
+          id: incomingMerchantId,
+          organizationId: resolvedOrganizationId,
+        },
+        select: { id: true, organizationId: true },
+      });
+
+      if (!resolvedMerchant) {
+        console.warn('[Orders] Invalid merchant for organization:', {
+          incomingMerchantId,
+          resolvedOrganizationId,
+        });
+        return NextResponse.json({ success: false, message: 'Invalid merchant' }, { status: 400 });
+      }
+    } else {
+      const fallbackMerchant = await prisma.merchant.findFirst({
+        where: { organizationId: resolvedOrganizationId },
+        select: { id: true, organizationId: true },
+      });
+
+      if (!fallbackMerchant) {
+        console.warn('[Orders] Invalid merchant: no merchant found for organization', {
+          resolvedOrganizationId,
+        });
+        return NextResponse.json({ success: false, message: 'Invalid merchant' }, { status: 400 });
+      }
+
+      resolvedMerchant = fallbackMerchant;
+    }
+
+    // ── Subscription limit check ──────────────────────────────────────────
+    await checkOrderLimit(org.id);
+
+    const enrichedData = {
+      ...body,
+      tenantId: body.tenantId || tenantContext.tenantId,
+      organizationId: resolvedOrganizationId,
+      merchantId: resolvedMerchant.id,
+    };
+
+    if (!body.organizationId) console.log("[Orders] Injected dynamic organizationId:", resolvedOrganizationId);
+    if (!body.merchantId) console.log("[Orders] Injected dynamic merchantId:", resolvedMerchant.id);
+
+    const newOrder = await OrderService.createOrder(enrichedData);
+    
+    console.log("[Orders] ORDER CREATED SUCCESSFULLY:", newOrder.id);
+    return NextResponse.json(apiSuccess(newOrder), { status: 201 });
+  } catch (error: any) {
+    if (error instanceof LimitError) {
+      return NextResponse.json(
+        { success: false, message: error.message, limit: error.limit, current: error.current },
+        { status: 402 }
+      );
+    }
+
+    console.error("[Orders] CRITICAL ERROR IN POST /api/orders:", error);
+    return NextResponse.json({
+      success: false,
+      message: error.message || "Internal Server Error",
+      error: error.toString(),
+    }, { status: 500 });
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const tenantContext = await getTenantContext(request);
+
+    const cursor   = searchParams.get('cursor') || undefined;
+    const pageSize = parseInt(searchParams.get('pageSize') || '20', 10);
+    const status   = searchParams.get('status') || undefined;
+
+    const take = Math.min(50, Number.isFinite(pageSize) ? pageSize : 20);
+    const skip = cursor ? 1 : 0;
+
+    const where: any = {
+      ...tenantScopeWhere(tenantContext),
+    };
+    if (status) {
+      where.status = status;
+    }
+
+    let orders: any[] = [];
+
+    try {
+      console.log("[Tracking] Fetched orders...");
+      orders = await (prisma.order as any).findMany({
+        take,
+        skip,
+        cursor: cursor ? { id: cursor } : undefined,
+        where,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          driver: true,
+          merchant: { select: { id: true, name: true, companyName: true } },
+        },
+      });
+    } catch {
+      console.warn("[Tracking] Primary query failed, using fallback...");
+      const fallbackWhere: any = {};
+      if (tenantContext.organizationId) {
+        fallbackWhere.organizationId = tenantContext.organizationId;
+      }
+      if (status) {
+        fallbackWhere.status = status;
+      }
+
+      orders = await (prisma.order as any).findMany({
+        take,
+        skip,
+        cursor: cursor ? { id: cursor } : undefined,
+        where: fallbackWhere,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          driver: true,
+          merchant: { select: { id: true, name: true, companyName: true } },
+        },
+      });
+    }
+
+    const normalizedOrders = orders.map((order) => ({
+      ...order,
+      status: order.status || 'PENDING',
+      manualOverride: false,
+      manualOverrideAt: null,
+      manualOverrideNote: null,
+    }));
+
+    const nextCursor = normalizedOrders.length === take ? normalizedOrders[normalizedOrders.length - 1].id : null;
+
+    return NextResponse.json({
+      success: true,
+      data: normalizedOrders,
+      nextCursor,
+    });
+  } catch (error: any) {
+    console.error("[Tracking] CRITICAL ERROR IN GET /api/orders:", error);
+    return NextResponse.json({ success: true, data: [] }, { status: 200 }); // Safe default
+  }
+}

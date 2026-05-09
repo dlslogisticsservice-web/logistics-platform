@@ -1,0 +1,656 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  output          = "./generated/client"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Order {
+  id              String   @id @default(uuid())
+  tenantId        String?
+  tenant          Tenant? @relation(fields: [tenantId], references: [id])
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id])
+  trackingId      String   @unique
+  orderCode       String?  @unique
+  merchantId      String?  
+  merchant        Merchant? @relation(fields: [merchantId], references: [id])
+  settlementId    String?
+  settlement      Settlement? @relation(fields: [settlementId], references: [id])
+  driverSettlementId String?
+  driverSettlement   DriverSettlement? @relation(fields: [driverSettlementId], references: [id])
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  customerName    String
+  customerPhone   String
+  governorate     String?  // Cairo, Giza, Alexandria, etc
+  deliveryAddress String
+  pickupAddress   String?
+  codAmount       Float    @default(0.0)
+  currency        String   @default("EGP") // EGP, USD, EUR, SAR, AED, GBP
+  status          String   @default("CREATED")
+  shippingWorkflowEnabled Boolean @default(true)
+  notes           String?
+  
+  // New Bulk Upload Fields
+  phone2          String?
+  area            String?
+  landmark        String?
+  productName     String   @default("Delivery Item")
+  quantity        Int      @default(1)
+  pickupBranch    String?
+  deliveryType    String?
+
+  driverLat       Float?
+  driverLng       Float?
+  lat             Float?
+  lng             Float?
+  
+  driverId        String?
+  driver          Driver?  @relation(fields: [driverId], references: [id])
+  
+  branchId        String?
+  branch          Branch?  @relation(fields: [branchId], references: [id])
+  
+  warehouseStatus String   @default("PENDING_RECEIPT") // PENDING_RECEIPT, IN_WAREHOUSE, DISPATCHED
+
+
+  timeline        OrderTimeline[]
+  events          OrderEvent[]
+  statusHistory   OrderStatusHistory[]
+  shipmentLogs    ShipmentLog[]
+  routeStop       RouteStop?
+
+  paymentMethod  String   @default("CASH")
+  collectedAt    DateTime?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([organizationId, branchId])
+  @@index([tenantId])
+  @@index([status])
+  @@index([trackingId])
+  @@index([createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderStatusHistory {
+  id        String   @id @default(cuid())
+  orderId   String
+  status    String
+  createdAt DateTime @default(now())
+
+  order     Order    @relation(fields: [orderId], references: [id])
+}
+
+model OrderTimeline {
+  id             String             @id @default(uuid())
+  orderId        String
+  order          Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  status         String             // "to" status (normalized ShipmentStatus)
+  fromStatus     String?            // "from" status — null only on order creation entry
+
+  note           String?
+
+  actorId        String?            // userId | driverId | "SYSTEM" — nullable for legacy rows
+  actorType      String?            // TimelineActorType: SYSTEM | DRIVER | DISPATCHER | ADMIN | MERCHANT | WEBHOOK
+
+  source         String?            // TimelineSource: MANUAL | AUTO_DISPATCH | BULK_IMPORT | API | DRIVER_APP | SYSTEM | WEBHOOK
+
+  // JSON as String (SQLite compatibility). Parsed/serialized via validation.ts only.
+  // On PostgreSQL migration: change to `Json?` (Prisma will auto-serialize).
+  // All code uses serializeTimelineMetadata/deserializeTimelineMetadata utilities.
+  metadata       String?
+
+  // Denormalized for scoped queries without joining Order
+  organizationId String?
+  tenantId       String?
+
+  createdAt      DateTime           @default(now())
+
+  // Backward-compatible columns — existing tracking UI reads these — DO NOT REMOVE
+  description    String
+  timestamp      DateTime           @default(now())
+
+  @@index([orderId, createdAt])
+  @@index([orderId, status])
+  @@index([fromStatus])
+  @@index([organizationId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([actorId])
+  @@index([source])
+}
+
+model OrderEvent {
+  id        String      @id @default(uuid())
+  orderId   String
+  status    String
+  note      String?
+  createdAt DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+model Driver {
+  id           String   @id @default(uuid())
+  tenantId     String?
+  tenant       Tenant? @relation(fields: [tenantId], references: [id])
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  name         String
+  phone        String
+  vehicleType  String
+  latitude  Float?
+longitude Float?
+  status       String   @default("AVAILABLE") // AVAILABLE, ON_DELIVERY, OFFLINE
+  driverType   String   @default("BOTH") // SHIPPING, LOGISTICS, BOTH
+  branchId     String?
+  branch       Branch?  @relation(fields: [branchId], references: [id])
+  orders       Order[]
+  settlements  DriverSettlement[]
+  routes       Route[]
+  locations    DriverLocation[]
+  
+  deliveryFeePerOrder Float   @default(45)
+  bonusPercentage     Float   @default(0)
+  baseSalary          Float   @default(0)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  lastLocationUpdate DateTime?
+
+  pricePerOrder  Float    @default(25.0)
+  bonusRate      Float    @default(0.0)
+  bonusTarget    Int      @default(0)
+  notes          String?
+  isActive       Boolean  @default(true)
+
+  @@index([tenantId])
+}
+
+model Customer {
+  id             String   @id @default(uuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  name           String
+  phone          String
+  address        String?
+  notes          String?
+  orders         Order[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([phone, name], name: "phone_name_unique")
+  @@index([organizationId])
+}
+
+model DriverSettlement {
+  id             String   @id @default(uuid())
+  driverId       String
+  driver         Driver   @relation(fields: [driverId], references: [id])
+  totalCOD       Float
+  driverEarnings Float
+  companyShare   Float
+  settledAmount  Float
+  orders         Order[]
+  createdAt      DateTime @default(now())
+}
+
+model DriverLocation {
+  id        String   @id @default(uuid())
+  driverId  String
+  driver    Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now())
+
+  @@index([driverId, createdAt])
+}
+
+model WarehouseInventory {
+  id           String   @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  merchantId   String
+  branchId     String?
+  branch       Branch?  @relation(fields: [branchId], references: [id])
+  warehouseId  String?
+  warehouse    Warehouse? @relation(fields: [warehouseId], references: [id])
+
+  sku          String
+  name         String
+  quantity     Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Branch {
+  id          String   @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  name        String   @unique
+  location    String?
+  manager     String?
+  orders      Order[]
+  drivers     Driver[]
+  inventory   WarehouseInventory[]
+  warehouses  Warehouse[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Warehouse {
+  id             String   @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  branchId       String?
+  branch         Branch?  @relation(fields: [branchId], references: [id])
+  name           String
+  location       String?
+  inventory      WarehouseInventory[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Wallet {
+  id             String   @id @default(uuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  ownerId        String   @unique // driverId or merchantId
+  ownerType      String   // 'DRIVER' or 'MERCHANT'
+  currency       String   @default("EGP")
+  balance        Float    @default(0.0)
+  pendingBalance Float    @default(0.0)
+  availableMinor BigInt   @default(0)
+  pendingMinor   BigInt   @default(0)
+  transactions   Transaction[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Transaction {
+  id          String   @id @default(uuid())
+  walletId    String
+  wallet      Wallet   @relation(fields: [walletId], references: [id])
+  userId      String?
+  orderId     String?  // Linked to specific delivery
+  amount      Float
+  amountMinor BigInt
+  currency    String   @default("EGP")
+  type        String   // CREDIT or DEBIT
+  phase       String   @default("PENDING")
+  status      String   @default("COMPLETED") // PENDING, COMPLETED, FAILED
+  referenceType String?
+  referenceId   String?
+  description String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([orderId])
+  @@index([phase])
+}
+
+model FinanceExecutionLock {
+  id        String   @id @default(uuid())
+  orderId   String
+  flowType  String
+  createdAt DateTime @default(now())
+
+  @@unique([orderId, flowType])
+}
+
+model FinanceAuditLog {
+  id          String   @id @default(uuid())
+  actionType  String   // DELIVERY_FINANCE, SETTLEMENT
+  referenceId String
+  userId      String?
+  amountMinor BigInt
+  currency    String
+  metadata    String   // JSON-serialized metadata payload
+  createdAt   DateTime @default(now())
+
+  @@index([actionType])
+  @@index([referenceId])
+  @@index([createdAt])
+}
+
+model Organization {
+  id               String   @id @default(uuid())
+  name             String
+  logo             String?
+  country          String   @default("Egypt") // Egypt, Saudi Arabia, UAE, Jordan, Iraq, Kuwait
+  currency         String   @default("EGP") // EGP, USD, EUR, SAR, AED, GBP, JOD, KWD
+  subscriptionPlan String   @default("FREE") // FREE, BASIC, PRO, ENTERPRISE
+  subscriptionState String  @default("TRIAL") // TRIAL, ACTIVE, EXPIRED
+  
+  stripeCustomerId String?
+  stripeSubscriptionId String?
+  fawryReferenceId String?
+
+  maxOrders        Int      @default(500)
+  maxDrivers       Int      @default(5)
+  maxBranches      Int      @default(1)
+
+  status           String   @default("ACTIVE") // ACTIVE, SUSPENDED
+  users            User[]
+  orders           Order[]
+  drivers          Driver[]
+  branches         Branch[]
+  warehouses       Warehouse[]
+  inventory        WarehouseInventory[]
+  customers        Customer[]
+  wallets          Wallet[]
+  merchants        Merchant[]
+  routes           Route[]
+  billingPayments  BillingPayment[]
+  systemLogs       SystemLog[]
+  tenant           Tenant?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model BillingPayment {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider       String       @default("PAYMOB")
+  plan           String
+  status         String       @default("PENDING")
+  amountCents    Int
+  currency       String
+  paymentId      String?      @unique
+  paymobOrderId  String?      @unique
+  checkoutUrl    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, status])
+  @@index([createdAt])
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  password       String
+  name           String
+  role           String   @default("MERCHANT_ADMIN") // SUPER_ADMIN, MERCHANT_ADMIN, DRIVER
+  tenantId       String?
+  tenant         Tenant? @relation(fields: [tenantId], references: [id])
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  notifications  Notification[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model Tenant {
+  id             String   @id @default(uuid())
+  organizationId String?  @unique
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  companyName    String
+  brandColor     String   @default("#EFFF3A")
+  users          User[]
+  orders         Order[]
+  drivers        Driver[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // ORDER_UPDATE, DRIVER_NEAR, DELIVERED
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type])
+}
+
+model Merchant {
+  id             String   @id @default(uuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  companyName    String
+  name           String   @unique @default("Default")
+  contactName    String
+  phone          String
+  email          String?
+  address        String?
+  country        String?
+  balance        Float    @default(0.0)
+  shippingStatus String  @default("ACTIVE") // PENDING, UNDER_REVIEW, ACTIVE, REJECTED
+  shippingApiKey String?  @unique
+  shippingApiKeyEnabled Boolean @default(false)
+  shippingActivatedAt DateTime?
+  isShippingMerchant Boolean @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  orders         Order[]
+  settlements    Settlement[]
+}
+
+model ShipmentLog {
+  id             String             @id @default(uuid())
+  orderId        String
+  order          Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  status         String             // "to" status after override
+  fromStatus     String?            // "from" status before override
+
+  updatedBy      String             // legacy free-text label — kept for backward compat
+  actorId        String?            // structured: userId of the dispatcher/admin
+  actorType      String?            // TimelineActorType: DISPATCHER | ADMIN expected here
+
+  note           String?            // override reason (enforced in application layer)
+
+  // JSON as String (SQLite compatibility). Parsed/serialized via validation.ts only.
+  // On PostgreSQL migration: change to `Json?` (Prisma will auto-serialize).
+  metadata       String?
+
+  // Denormalized for scoped queries
+  organizationId String?
+  tenantId       String?
+
+  timestamp      DateTime           @default(now())
+
+  @@index([orderId, timestamp])
+  @@index([status])
+  @@index([fromStatus])
+  @@index([organizationId, timestamp])
+  @@index([updatedBy])
+  @@index([actorId])
+}
+
+model Settlement {
+  id               String   @id @default(uuid())
+  merchantId       String
+  merchant         Merchant @relation(fields: [merchantId], references: [id])
+  totalCOD         Float
+  companyRevenue   Float
+  paidToMerchant   Float
+  remainingBalance Float
+  orders           Order[]
+  createdAt        DateTime @default(now())
+}
+
+model Country {
+  id           String   @id @default(uuid())
+  name         String
+  code         String   @unique
+  currencyCode String
+  createdAt    DateTime @default(now())
+}
+
+model Currency {
+  code         String   @id
+  name         String
+  symbol       String
+  createdAt    DateTime @default(now())
+}
+
+model SystemLog {
+  id             String   @id @default(uuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  action         String
+  status         String
+  details        String?
+  timestamp      DateTime @default(now())
+}
+
+model IntegrationEvent {
+  id             String    @id @default(cuid())
+  eventType      String    
+  payload        String      
+  status         String    @default("PENDING") 
+  retryCount     Int       @default(0)
+  nextRetryAt    DateTime? @default(now())
+  errorMessage   String?
+  idempotencyKey String?   @unique
+  lockedBy       String?   
+  lockedAt       DateTime? 
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  logs           EventExecutionLog[]
+
+  @@index([status, nextRetryAt, lockedAt])
+  @@index([idempotencyKey])
+}
+
+model EventExecutionLog {
+  id              String           @id @default(cuid())
+  eventId         String
+  event           IntegrationEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  attemptNumber   Int
+  payloadSnapshot String           
+  errorMessage    String?
+  status          String           
+  createdAt       DateTime         @default(now())
+
+  @@index([eventId])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String   // RETRY_EVENT, RESOLVE_EVENT
+  entityType String   // IntegrationEvent
+  entityId   String
+  reason     String?
+  metadata   String?
+  createdAt  DateTime @default(now())
+
+  @@index([adminId])
+  @@index([entityId])
+  @@index([action])
+}
+
+model SystemAlert {
+  id         String   @id @default(cuid())
+  incidentId String?
+  incident   Incident? @relation(fields: [incidentId], references: [id])
+  type       String   // RELIABILITY, QUEUE_LAG, SLA_SPIKE
+  severity   String   // WARNING, CRITICAL
+  status     String   @default("ACTIVE") // ACTIVE, RESOLVED
+  value      String
+  metadata   String?
+  createdAt  DateTime @default(now())
+  resolvedAt DateTime?
+
+  @@index([status])
+  @@index([type])
+}
+
+model Incident {
+  id         String        @id @default(cuid())
+  type       String        // RELIABILITY, QUEUE_LAG
+  severity   String
+  status     String        @default("INVESTIGATING") // INVESTIGATING, RESOLVED
+  alerts     SystemAlert[]
+  impact     String?
+  startedAt  DateTime      @default(now())
+  resolvedAt DateTime?
+  postMortem IncidentPostMortem?
+  tasks      EngineeringTask[]
+
+  @@index([status])
+  @@index([type])
+}
+
+model EngineeringTask {
+  id          String   @id @default(cuid())
+  incidentId  String?
+  incident    Incident? @relation(fields: [incidentId], references: [id])
+  title       String
+  description String
+  status      String   @default("TODO") // TODO, IN_PROGRESS, DONE
+  priority    String   @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  assigneeId  String?
+  dueDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+  @@index([priority])
+}
+
+model IncidentPostMortem {
+  id          String   @id @default(cuid())
+  incidentId  String   @unique
+  incident    Incident @relation(fields: [incidentId], references: [id])
+  summary     String
+  rootCause   String
+  impact      String
+  resolution  String
+  actionItems String
+  createdBy   String
+  createdAt   DateTime @default(now())
+}
+
+model Route {
+  id              String      @id @default(cuid())
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id])
+  driverId        String?
+  driver          Driver?     @relation(fields: [driverId], references: [id])
+  status          String      @default("PENDING") // PENDING, ASSIGNED, IN_PROGRESS, COMPLETED
+  totalOrders     Int         @default(0)
+  zone            String?     
+  stops           RouteStop[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([driverId])
+  @@index([status])
+}
+
+model RouteStop {
+  id              String      @id @default(cuid())
+  routeId         String
+  route           Route       @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  orderId         String      @unique
+  order           Order       @relation(fields: [orderId], references: [id])
+  sequence        Int         
+  status          String      @default("PENDING") 
+  estimatedArrival DateTime?
+  originalEstimatedArrival DateTime?
+  createdAt       DateTime    @default(now())
+
+  @@index([routeId])
+}

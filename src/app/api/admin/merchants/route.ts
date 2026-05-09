@@ -1,0 +1,70 @@
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+
+export async function GET(request: Request) {
+  try {
+    const organizationId = request.headers.get('x-organization-id');
+    if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
+
+    const merchants = await prisma.merchant.findMany({
+      where: { organizationId },
+      include: {
+        orders: {
+          select: { id: true, status: true, codAmount: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    return NextResponse.json({ success: true, data: merchants });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const organizationId = request.headers.get('x-organization-id');
+    if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
+
+    const data = await request.json();
+    const { companyName, contactName, phone, email, address, country, shippingStatus, shippingApiKeyEnabled } = data;
+    const resolvedShippingStatus = shippingStatus || 'PENDING';
+
+    const result = await prisma.$transaction(async (tx) => {
+      const merchant = await tx.merchant.create({
+        data: {
+          companyName,
+          contactName,
+          phone,
+          email,
+          address,
+          country,
+          organizationId,
+          shippingStatus: resolvedShippingStatus,
+          shippingApiKeyEnabled: !!shippingApiKeyEnabled,
+          shippingActivatedAt: resolvedShippingStatus === 'ACTIVE' ? new Date() : null,
+          shippingApiKey: resolvedShippingStatus === 'ACTIVE' && shippingApiKeyEnabled ? crypto.randomUUID() : null,
+        } as any
+      });
+
+      if (resolvedShippingStatus === 'ACTIVE') {
+        await tx.wallet.upsert({
+          where: { ownerId: merchant.id },
+          update: {},
+          create: {
+            organizationId,
+            ownerId: merchant.id,
+            ownerType: 'MERCHANT'
+          }
+        });
+      }
+
+      return merchant;
+    });
+
+    return NextResponse.json({ success: true, data: result });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+  }
+}

@@ -1,0 +1,222 @@
+.scope {}
+
+:global(.marker-div-icon) {
+  background: transparent !important;
+  border: none !important;
+}
+
+:global(.driver-marker) {
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  pointer-events: none;
+  animation: markerLift 260ms ease;
+}
+
+:global(.driver-name) {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  border-radius: 10px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  margin-bottom: 8px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.2);
+}
+
+:global(.driver-pin-wrap) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+:global(.driver-pin-icon) {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  background: var(--marker-color, #3b82f6);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker-color, #3b82f6) 35%, #efff3a), 0 10px 18px rgba(15, 23, 42, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(var(--rotation-deg, 0deg));
+  transition: transform 260ms ease, box-shadow 260ms ease;
+  animation: markerPulse 2.2s ease-in-out infinite;
+  position: relative;
+}
+
+:global(.driver-pin-icon)::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--marker-color, #3b82f6) 50%, #efff3a);
+  opacity: 0;
+  animation: ripple 2.2s ease-out infinite;
+}
+
+:global(.driver-pin-stem) {
+  width: 2px;
+  height: 9px;
+  background: var(--marker-color, #3b82f6);
+  border-radius: 9999px;
+}
+
+:global(.driver-bike .vehicle-svg),
+:global(.driver-car .vehicle-svg) {
+  width: 14px;
+  height: 14px;
+  stroke: #ffffff;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:global(.order-marker) {
+  transform: translate(-50%, -100%);
+  width: 38px;
+  height: 42px;
+  border-radius: 14px;
+  border: 2px solid #ffffff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--order-color, #f97316) 90%, #ffffff), var(--order-color, #f97316));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--order-color, #f97316) 30%, #efff3a), 0 12px 20px rgba(15, 23, 42, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform 200ms ease, opacity 200ms ease, box-shadow 200ms ease;
+}
+
+:global(.order-marker.is-selected) {
+  transform: translate(-50%, -100%) scale(1.08);
+  box-shadow: 0 0 0 4px #0f172a33, 0 0 18px #efff3a66, 0 12px 24px rgba(15, 23, 42, 0.3);
+}
+
+:global(.order-marker.is-dimmed) {
+  opacity: 0.45;
+}
+
+:global(.order-badge) {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+:global(.order-icon-wrap) {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:global(.package-svg) {
+  width: 17px;
+  height: 17px;
+  stroke: #ffffff;
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:global(.tracking-route-line) {
+  filter: drop-shadow(0 6px 16px rgba(37, 99, 235, 0.28));
+}
+
+:global(.smart-cluster) {
+  background: transparent !important;
+  border: none !important;
+}
+
+:global(.smart-cluster .cluster-bubble) {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.28);
+  animation: clusterPop 220ms ease;
+}
+
+:global(.smart-cluster.cluster-driver .cluster-bubble) {
+  background: linear-gradient(180deg, #22c55e, #16a34a);
+}
+
+:global(.smart-cluster.cluster-order .cluster-bubble) {
+  background: linear-gradient(180deg, #f97316, #ea580c);
+}
+
+:global(.smart-cluster.cluster-stop .cluster-bubble) {
+  background: linear-gradient(180deg, #0ea5e9, #0284c7);
+}
+
+@keyframes markerPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker-color, #3b82f6) 35%, #efff3a), 0 10px 18px rgba(15, 23, 42, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--marker-color, #3b82f6) 40%, #efff3a), 0 12px 22px rgba(15, 23, 42, 0.34);
+  }
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+@keyframes markerLift {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -96%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
+@keyframes clusterPop {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

@@ -1,0 +1,58 @@
+'use client';
+
+import React from 'react';
+import { logger } from '@/lib/logger';
+
+type Props = {
+  children: React.ReactNode;
+  fallback?: React.ReactNode;
+};
+
+type State = {
+  hasError: boolean;
+};
+
+export default class ErrorBoundary extends React.Component<Props, State> {
+  constructor(props: Props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): State {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    logger.warn('UI error boundary caught an error', {
+      error: error.message,
+      stack: error.stack || null,
+      componentStack: errorInfo.componentStack || null,
+    });
+  }
+
+  private resetBoundary = () => {
+    this.setState({ hasError: false });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      if (this.props.fallback) return this.props.fallback;
+
+      return (
+        <div className="m-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
+          <p className="text-sm font-semibold">Something went wrong in this section.</p>
+          <p className="mt-1 text-xs">The page recovered with a safe fallback.</p>
+          <button
+            type="button"
+            className="mt-3 rounded-md bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white"
+            onClick={this.resetBoundary}
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}

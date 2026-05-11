@@ -12,8 +12,6 @@ type TenantRecord = {
   organizationId: string | null;
 };
 
-const DEFAULT_DEV_ORG_ID = 'default-org-id';
-
 function normalizeId(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null;
   const normalized = value.trim();
@@ -25,6 +23,18 @@ function getHeader(request: Request | NextRequest | null, key: string): string |
   return normalizeId(request.headers.get(key));
 }
 
+async function resolveExistingDevelopmentOrganizationId(): Promise<string | null> {
+  try {
+    const organization = await prisma.organization.findFirst({
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    return normalizeId(organization?.id);
+  } catch {
+    return null;
+  }
+}
+
 export async function getTenantContext(request?: Request | NextRequest | null): Promise<TenantContext> {
   return getCurrentTenant(request);
 }
@@ -32,7 +42,7 @@ export async function getTenantContext(request?: Request | NextRequest | null): 
 function getDefaultDevOrgId(): string {
   return normalizeId(process.env.DEV_FALLBACK_ORG_ID)
     ?? normalizeId(process.env.DEFAULT_ORGANIZATION_ID)
-    ?? DEFAULT_DEV_ORG_ID;
+    ?? '';
 }
 
 async function resolveBaseContext(request?: Request | NextRequest | null): Promise<TenantContext> {
@@ -78,7 +88,17 @@ async function findTenantById(tenantId: string): Promise<TenantRecord | null> {
 }
 
 async function ensureDefaultTenantBootstrap(targetOrganizationId?: string | null): Promise<TenantContext> {
-  const organizationId = normalizeId(targetOrganizationId) ?? getDefaultDevOrgId();
+  const organizationId =
+    normalizeId(targetOrganizationId)
+    ?? normalizeId(getDefaultDevOrgId())
+    ?? await resolveExistingDevelopmentOrganizationId();
+
+  if (!organizationId) {
+    return {
+      tenantId: null,
+      organizationId: null,
+    };
+  }
 
   try {
     const organization = await prisma.organization.upsert({
@@ -125,6 +145,18 @@ async function ensureDefaultTenantBootstrap(targetOrganizationId?: string | null
 
 export async function getCurrentTenant(request?: Request | NextRequest | null): Promise<TenantContext> {
   const baseContext = await resolveBaseContext(request);
+  const fallbackOrgId = normalizeId(getDefaultDevOrgId());
+
+  // Development hardening: if middleware injected a synthetic legacy fallback,
+  // replace it with configured fallback to keep org context stable.
+  if (
+    process.env.NODE_ENV !== 'production'
+    && !baseContext.tenantId
+    && baseContext.organizationId === 'default-org-id'
+    && fallbackOrgId
+  ) {
+    baseContext.organizationId = fallbackOrgId;
+  }
 
   if (baseContext.tenantId) {
     if (!baseContext.organizationId) {

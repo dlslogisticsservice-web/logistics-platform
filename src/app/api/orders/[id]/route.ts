@@ -43,6 +43,26 @@ export async function PATCH(
           source: 'API',
         });
 
+    const warehouseAction = String(body.warehouseAction || body.warehouse_action || '').trim().toUpperCase();
+
+    if (warehouseAction) {
+      const result = await OrderService.updateWarehouseLifecycle({
+        orderId: id,
+        action: warehouseAction as any,
+        warehouseId: body.warehouseId || body.warehouse_id || null,
+        note: body.note || null,
+        auditContext,
+        actorId: session?.user?.id || null,
+        actorType: session?.user ? 'ADMIN' : 'SYSTEM',
+      });
+
+      if ((result as any)?.error) {
+        return NextResponse.json(apiError((result as any).error, 422), { status: 422 });
+      }
+
+      return NextResponse.json(apiSuccess((result as any)?.data ?? result));
+    }
+
     // If just a status update
     if (body.status && !body.action) {
       const result = await OrderService.updateStatus(id, body.status, auditContext);

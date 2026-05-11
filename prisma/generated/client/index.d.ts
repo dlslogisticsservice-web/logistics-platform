@@ -4008,10 +4008,12 @@ export namespace Prisma {
 
   export type WarehouseCountOutputType = {
     inventory: number
+    orders: number
   }
 
   export type WarehouseCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     inventory?: boolean | WarehouseCountOutputTypeCountInventoryArgs
+    orders?: boolean | WarehouseCountOutputTypeCountOrdersArgs
   }
 
   // Custom InputTypes
@@ -4030,6 +4032,13 @@ export namespace Prisma {
    */
   export type WarehouseCountOutputTypeCountInventoryArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: WarehouseInventoryWhereInput
+  }
+
+  /**
+   * WarehouseCountOutputType without action
+   */
+  export type WarehouseCountOutputTypeCountOrdersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: OrderWhereInput
   }
 
 
@@ -4514,6 +4523,7 @@ export namespace Prisma {
     lng: number | null
     driverId: string | null
     branchId: string | null
+    warehouseId: string | null
     warehouseStatus: string | null
     paymentMethod: string | null
     collectedAt: Date | null
@@ -4554,6 +4564,7 @@ export namespace Prisma {
     lng: number | null
     driverId: string | null
     branchId: string | null
+    warehouseId: string | null
     warehouseStatus: string | null
     paymentMethod: string | null
     collectedAt: Date | null
@@ -4594,6 +4605,7 @@ export namespace Prisma {
     lng: number
     driverId: number
     branchId: number
+    warehouseId: number
     warehouseStatus: number
     paymentMethod: number
     collectedAt: number
@@ -4654,6 +4666,7 @@ export namespace Prisma {
     lng?: true
     driverId?: true
     branchId?: true
+    warehouseId?: true
     warehouseStatus?: true
     paymentMethod?: true
     collectedAt?: true
@@ -4694,6 +4707,7 @@ export namespace Prisma {
     lng?: true
     driverId?: true
     branchId?: true
+    warehouseId?: true
     warehouseStatus?: true
     paymentMethod?: true
     collectedAt?: true
@@ -4734,6 +4748,7 @@ export namespace Prisma {
     lng?: true
     driverId?: true
     branchId?: true
+    warehouseId?: true
     warehouseStatus?: true
     paymentMethod?: true
     collectedAt?: true
@@ -4861,6 +4876,7 @@ export namespace Prisma {
     lng: number | null
     driverId: string | null
     branchId: string | null
+    warehouseId: string | null
     warehouseStatus: string
     paymentMethod: string
     collectedAt: Date | null
@@ -4920,6 +4936,7 @@ export namespace Prisma {
     lng?: boolean
     driverId?: boolean
     branchId?: boolean
+    warehouseId?: boolean
     warehouseStatus?: boolean
     paymentMethod?: boolean
     collectedAt?: boolean
@@ -4933,6 +4950,7 @@ export namespace Prisma {
     customer?: boolean | Order$customerArgs<ExtArgs>
     driver?: boolean | Order$driverArgs<ExtArgs>
     branch?: boolean | Order$branchArgs<ExtArgs>
+    warehouse?: boolean | Order$warehouseArgs<ExtArgs>
     timeline?: boolean | Order$timelineArgs<ExtArgs>
     events?: boolean | Order$eventsArgs<ExtArgs>
     statusHistory?: boolean | Order$statusHistoryArgs<ExtArgs>
@@ -4974,6 +4992,7 @@ export namespace Prisma {
     lng?: boolean
     driverId?: boolean
     branchId?: boolean
+    warehouseId?: boolean
     warehouseStatus?: boolean
     paymentMethod?: boolean
     collectedAt?: boolean
@@ -4987,6 +5006,7 @@ export namespace Prisma {
     customer?: boolean | Order$customerArgs<ExtArgs>
     driver?: boolean | Order$driverArgs<ExtArgs>
     branch?: boolean | Order$branchArgs<ExtArgs>
+    warehouse?: boolean | Order$warehouseArgs<ExtArgs>
   }, ExtArgs["result"]["order"]>
 
   export type OrderSelectScalar = {
@@ -5022,6 +5042,7 @@ export namespace Prisma {
     lng?: boolean
     driverId?: boolean
     branchId?: boolean
+    warehouseId?: boolean
     warehouseStatus?: boolean
     paymentMethod?: boolean
     collectedAt?: boolean
@@ -5038,6 +5059,7 @@ export namespace Prisma {
     customer?: boolean | Order$customerArgs<ExtArgs>
     driver?: boolean | Order$driverArgs<ExtArgs>
     branch?: boolean | Order$branchArgs<ExtArgs>
+    warehouse?: boolean | Order$warehouseArgs<ExtArgs>
     timeline?: boolean | Order$timelineArgs<ExtArgs>
     events?: boolean | Order$eventsArgs<ExtArgs>
     statusHistory?: boolean | Order$statusHistoryArgs<ExtArgs>
@@ -5054,6 +5076,7 @@ export namespace Prisma {
     customer?: boolean | Order$customerArgs<ExtArgs>
     driver?: boolean | Order$driverArgs<ExtArgs>
     branch?: boolean | Order$branchArgs<ExtArgs>
+    warehouse?: boolean | Order$warehouseArgs<ExtArgs>
   }
 
   export type $OrderPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -5067,6 +5090,7 @@ export namespace Prisma {
       customer: Prisma.$CustomerPayload<ExtArgs> | null
       driver: Prisma.$DriverPayload<ExtArgs> | null
       branch: Prisma.$BranchPayload<ExtArgs> | null
+      warehouse: Prisma.$WarehousePayload<ExtArgs> | null
       timeline: Prisma.$OrderTimelinePayload<ExtArgs>[]
       events: Prisma.$OrderEventPayload<ExtArgs>[]
       statusHistory: Prisma.$OrderStatusHistoryPayload<ExtArgs>[]
@@ -5106,6 +5130,7 @@ export namespace Prisma {
       lng: number | null
       driverId: string | null
       branchId: string | null
+      warehouseId: string | null
       warehouseStatus: string
       paymentMethod: string
       collectedAt: Date | null
@@ -5483,6 +5508,7 @@ export namespace Prisma {
     customer<T extends Order$customerArgs<ExtArgs> = {}>(args?: Subset<T, Order$customerArgs<ExtArgs>>): Prisma__CustomerClient<$Result.GetResult<Prisma.$CustomerPayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
     driver<T extends Order$driverArgs<ExtArgs> = {}>(args?: Subset<T, Order$driverArgs<ExtArgs>>): Prisma__DriverClient<$Result.GetResult<Prisma.$DriverPayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
     branch<T extends Order$branchArgs<ExtArgs> = {}>(args?: Subset<T, Order$branchArgs<ExtArgs>>): Prisma__BranchClient<$Result.GetResult<Prisma.$BranchPayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
+    warehouse<T extends Order$warehouseArgs<ExtArgs> = {}>(args?: Subset<T, Order$warehouseArgs<ExtArgs>>): Prisma__WarehouseClient<$Result.GetResult<Prisma.$WarehousePayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
     timeline<T extends Order$timelineArgs<ExtArgs> = {}>(args?: Subset<T, Order$timelineArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OrderTimelinePayload<ExtArgs>, T, "findMany"> | Null>
     events<T extends Order$eventsArgs<ExtArgs> = {}>(args?: Subset<T, Order$eventsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OrderEventPayload<ExtArgs>, T, "findMany"> | Null>
     statusHistory<T extends Order$statusHistoryArgs<ExtArgs> = {}>(args?: Subset<T, Order$statusHistoryArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OrderStatusHistoryPayload<ExtArgs>, T, "findMany"> | Null>
@@ -5549,6 +5575,7 @@ export namespace Prisma {
     readonly lng: FieldRef<"Order", 'Float'>
     readonly driverId: FieldRef<"Order", 'String'>
     readonly branchId: FieldRef<"Order", 'String'>
+    readonly warehouseId: FieldRef<"Order", 'String'>
     readonly warehouseStatus: FieldRef<"Order", 'String'>
     readonly paymentMethod: FieldRef<"Order", 'String'>
     readonly collectedAt: FieldRef<"Order", 'DateTime'>
@@ -5987,6 +6014,21 @@ export namespace Prisma {
      */
     include?: BranchInclude<ExtArgs> | null
     where?: BranchWhereInput
+  }
+
+  /**
+   * Order.warehouse
+   */
+  export type Order$warehouseArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Warehouse
+     */
+    select?: WarehouseSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: WarehouseInclude<ExtArgs> | null
+    where?: WarehouseWhereInput
   }
 
   /**
@@ -15677,6 +15719,7 @@ export namespace Prisma {
     organization?: boolean | Warehouse$organizationArgs<ExtArgs>
     branch?: boolean | Warehouse$branchArgs<ExtArgs>
     inventory?: boolean | Warehouse$inventoryArgs<ExtArgs>
+    orders?: boolean | Warehouse$ordersArgs<ExtArgs>
     _count?: boolean | WarehouseCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["warehouse"]>
 
@@ -15706,6 +15749,7 @@ export namespace Prisma {
     organization?: boolean | Warehouse$organizationArgs<ExtArgs>
     branch?: boolean | Warehouse$branchArgs<ExtArgs>
     inventory?: boolean | Warehouse$inventoryArgs<ExtArgs>
+    orders?: boolean | Warehouse$ordersArgs<ExtArgs>
     _count?: boolean | WarehouseCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type WarehouseIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -15719,6 +15763,7 @@ export namespace Prisma {
       organization: Prisma.$OrganizationPayload<ExtArgs> | null
       branch: Prisma.$BranchPayload<ExtArgs> | null
       inventory: Prisma.$WarehouseInventoryPayload<ExtArgs>[]
+      orders: Prisma.$OrderPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -16095,6 +16140,7 @@ export namespace Prisma {
     organization<T extends Warehouse$organizationArgs<ExtArgs> = {}>(args?: Subset<T, Warehouse$organizationArgs<ExtArgs>>): Prisma__OrganizationClient<$Result.GetResult<Prisma.$OrganizationPayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
     branch<T extends Warehouse$branchArgs<ExtArgs> = {}>(args?: Subset<T, Warehouse$branchArgs<ExtArgs>>): Prisma__BranchClient<$Result.GetResult<Prisma.$BranchPayload<ExtArgs>, T, "findUniqueOrThrow"> | null, null, ExtArgs>
     inventory<T extends Warehouse$inventoryArgs<ExtArgs> = {}>(args?: Subset<T, Warehouse$inventoryArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$WarehouseInventoryPayload<ExtArgs>, T, "findMany"> | Null>
+    orders<T extends Warehouse$ordersArgs<ExtArgs> = {}>(args?: Subset<T, Warehouse$ordersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OrderPayload<ExtArgs>, T, "findMany"> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -16494,6 +16540,26 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: WarehouseInventoryScalarFieldEnum | WarehouseInventoryScalarFieldEnum[]
+  }
+
+  /**
+   * Warehouse.orders
+   */
+  export type Warehouse$ordersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Order
+     */
+    select?: OrderSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: OrderInclude<ExtArgs> | null
+    where?: OrderWhereInput
+    orderBy?: OrderOrderByWithRelationInput | OrderOrderByWithRelationInput[]
+    cursor?: OrderWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: OrderScalarFieldEnum | OrderScalarFieldEnum[]
   }
 
   /**
@@ -40941,6 +41007,7 @@ export namespace Prisma {
     lng: 'lng',
     driverId: 'driverId',
     branchId: 'branchId',
+    warehouseId: 'warehouseId',
     warehouseStatus: 'warehouseStatus',
     paymentMethod: 'paymentMethod',
     collectedAt: 'collectedAt',
@@ -41561,6 +41628,7 @@ export namespace Prisma {
     lng?: FloatNullableFilter<"Order"> | number | null
     driverId?: StringNullableFilter<"Order"> | string | null
     branchId?: StringNullableFilter<"Order"> | string | null
+    warehouseId?: StringNullableFilter<"Order"> | string | null
     warehouseStatus?: StringFilter<"Order"> | string
     paymentMethod?: StringFilter<"Order"> | string
     collectedAt?: DateTimeNullableFilter<"Order"> | Date | string | null
@@ -41574,6 +41642,7 @@ export namespace Prisma {
     customer?: XOR<CustomerNullableRelationFilter, CustomerWhereInput> | null
     driver?: XOR<DriverNullableRelationFilter, DriverWhereInput> | null
     branch?: XOR<BranchNullableRelationFilter, BranchWhereInput> | null
+    warehouse?: XOR<WarehouseNullableRelationFilter, WarehouseWhereInput> | null
     timeline?: OrderTimelineListRelationFilter
     events?: OrderEventListRelationFilter
     statusHistory?: OrderStatusHistoryListRelationFilter
@@ -41614,6 +41683,7 @@ export namespace Prisma {
     lng?: SortOrderInput | SortOrder
     driverId?: SortOrderInput | SortOrder
     branchId?: SortOrderInput | SortOrder
+    warehouseId?: SortOrderInput | SortOrder
     warehouseStatus?: SortOrder
     paymentMethod?: SortOrder
     collectedAt?: SortOrderInput | SortOrder
@@ -41627,6 +41697,7 @@ export namespace Prisma {
     customer?: CustomerOrderByWithRelationInput
     driver?: DriverOrderByWithRelationInput
     branch?: BranchOrderByWithRelationInput
+    warehouse?: WarehouseOrderByWithRelationInput
     timeline?: OrderTimelineOrderByRelationAggregateInput
     events?: OrderEventOrderByRelationAggregateInput
     statusHistory?: OrderStatusHistoryOrderByRelationAggregateInput
@@ -41670,6 +41741,7 @@ export namespace Prisma {
     lng?: FloatNullableFilter<"Order"> | number | null
     driverId?: StringNullableFilter<"Order"> | string | null
     branchId?: StringNullableFilter<"Order"> | string | null
+    warehouseId?: StringNullableFilter<"Order"> | string | null
     warehouseStatus?: StringFilter<"Order"> | string
     paymentMethod?: StringFilter<"Order"> | string
     collectedAt?: DateTimeNullableFilter<"Order"> | Date | string | null
@@ -41683,6 +41755,7 @@ export namespace Prisma {
     customer?: XOR<CustomerNullableRelationFilter, CustomerWhereInput> | null
     driver?: XOR<DriverNullableRelationFilter, DriverWhereInput> | null
     branch?: XOR<BranchNullableRelationFilter, BranchWhereInput> | null
+    warehouse?: XOR<WarehouseNullableRelationFilter, WarehouseWhereInput> | null
     timeline?: OrderTimelineListRelationFilter
     events?: OrderEventListRelationFilter
     statusHistory?: OrderStatusHistoryListRelationFilter
@@ -41723,6 +41796,7 @@ export namespace Prisma {
     lng?: SortOrderInput | SortOrder
     driverId?: SortOrderInput | SortOrder
     branchId?: SortOrderInput | SortOrder
+    warehouseId?: SortOrderInput | SortOrder
     warehouseStatus?: SortOrder
     paymentMethod?: SortOrder
     collectedAt?: SortOrderInput | SortOrder
@@ -41771,6 +41845,7 @@ export namespace Prisma {
     lng?: FloatNullableWithAggregatesFilter<"Order"> | number | null
     driverId?: StringNullableWithAggregatesFilter<"Order"> | string | null
     branchId?: StringNullableWithAggregatesFilter<"Order"> | string | null
+    warehouseId?: StringNullableWithAggregatesFilter<"Order"> | string | null
     warehouseStatus?: StringWithAggregatesFilter<"Order"> | string
     paymentMethod?: StringWithAggregatesFilter<"Order"> | string
     collectedAt?: DateTimeNullableWithAggregatesFilter<"Order"> | Date | string | null
@@ -42523,6 +42598,7 @@ export namespace Prisma {
     organization?: XOR<OrganizationNullableRelationFilter, OrganizationWhereInput> | null
     branch?: XOR<BranchNullableRelationFilter, BranchWhereInput> | null
     inventory?: WarehouseInventoryListRelationFilter
+    orders?: OrderListRelationFilter
   }
 
   export type WarehouseOrderByWithRelationInput = {
@@ -42536,6 +42612,7 @@ export namespace Prisma {
     organization?: OrganizationOrderByWithRelationInput
     branch?: BranchOrderByWithRelationInput
     inventory?: WarehouseInventoryOrderByRelationAggregateInput
+    orders?: OrderOrderByRelationAggregateInput
   }
 
   export type WarehouseWhereUniqueInput = Prisma.AtLeast<{
@@ -42552,6 +42629,7 @@ export namespace Prisma {
     organization?: XOR<OrganizationNullableRelationFilter, OrganizationWhereInput> | null
     branch?: XOR<BranchNullableRelationFilter, BranchWhereInput> | null
     inventory?: WarehouseInventoryListRelationFilter
+    orders?: OrderListRelationFilter
   }, "id">
 
   export type WarehouseOrderByWithAggregationInput = {
@@ -44499,6 +44577,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -44539,6 +44618,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -44589,6 +44669,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -44629,6 +44710,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -44674,6 +44756,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -44746,6 +44829,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -45552,6 +45636,7 @@ export namespace Prisma {
     organization?: OrganizationCreateNestedOneWithoutWarehousesInput
     branch?: BranchCreateNestedOneWithoutWarehousesInput
     inventory?: WarehouseInventoryCreateNestedManyWithoutWarehouseInput
+    orders?: OrderCreateNestedManyWithoutWarehouseInput
   }
 
   export type WarehouseUncheckedCreateInput = {
@@ -45563,6 +45648,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     inventory?: WarehouseInventoryUncheckedCreateNestedManyWithoutWarehouseInput
+    orders?: OrderUncheckedCreateNestedManyWithoutWarehouseInput
   }
 
   export type WarehouseUpdateInput = {
@@ -45574,6 +45660,7 @@ export namespace Prisma {
     organization?: OrganizationUpdateOneWithoutWarehousesNestedInput
     branch?: BranchUpdateOneWithoutWarehousesNestedInput
     inventory?: WarehouseInventoryUpdateManyWithoutWarehouseNestedInput
+    orders?: OrderUpdateManyWithoutWarehouseNestedInput
   }
 
   export type WarehouseUncheckedUpdateInput = {
@@ -45585,6 +45672,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     inventory?: WarehouseInventoryUncheckedUpdateManyWithoutWarehouseNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutWarehouseNestedInput
   }
 
   export type WarehouseCreateManyInput = {
@@ -47837,6 +47925,11 @@ export namespace Prisma {
     isNot?: BranchWhereInput | null
   }
 
+  export type WarehouseNullableRelationFilter = {
+    is?: WarehouseWhereInput | null
+    isNot?: WarehouseWhereInput | null
+  }
+
   export type OrderTimelineListRelationFilter = {
     every?: OrderTimelineWhereInput
     some?: OrderTimelineWhereInput
@@ -47920,6 +48013,7 @@ export namespace Prisma {
     lng?: SortOrder
     driverId?: SortOrder
     branchId?: SortOrder
+    warehouseId?: SortOrder
     warehouseStatus?: SortOrder
     paymentMethod?: SortOrder
     collectedAt?: SortOrder
@@ -47969,6 +48063,7 @@ export namespace Prisma {
     lng?: SortOrder
     driverId?: SortOrder
     branchId?: SortOrder
+    warehouseId?: SortOrder
     warehouseStatus?: SortOrder
     paymentMethod?: SortOrder
     collectedAt?: SortOrder
@@ -48009,6 +48104,7 @@ export namespace Prisma {
     lng?: SortOrder
     driverId?: SortOrder
     branchId?: SortOrder
+    warehouseId?: SortOrder
     warehouseStatus?: SortOrder
     paymentMethod?: SortOrder
     collectedAt?: SortOrder
@@ -48500,11 +48596,6 @@ export namespace Prisma {
   export type DriverLocationSumOrderByAggregateInput = {
     lat?: SortOrder
     lng?: SortOrder
-  }
-
-  export type WarehouseNullableRelationFilter = {
-    is?: WarehouseWhereInput | null
-    isNot?: WarehouseWhereInput | null
   }
 
   export type WarehouseInventoryCountOrderByAggregateInput = {
@@ -49876,6 +49967,12 @@ export namespace Prisma {
     connect?: BranchWhereUniqueInput
   }
 
+  export type WarehouseCreateNestedOneWithoutOrdersInput = {
+    create?: XOR<WarehouseCreateWithoutOrdersInput, WarehouseUncheckedCreateWithoutOrdersInput>
+    connectOrCreate?: WarehouseCreateOrConnectWithoutOrdersInput
+    connect?: WarehouseWhereUniqueInput
+  }
+
   export type OrderTimelineCreateNestedManyWithoutOrderInput = {
     create?: XOR<OrderTimelineCreateWithoutOrderInput, OrderTimelineUncheckedCreateWithoutOrderInput> | OrderTimelineCreateWithoutOrderInput[] | OrderTimelineUncheckedCreateWithoutOrderInput[]
     connectOrCreate?: OrderTimelineCreateOrConnectWithoutOrderInput | OrderTimelineCreateOrConnectWithoutOrderInput[]
@@ -50066,6 +50163,16 @@ export namespace Prisma {
     delete?: BranchWhereInput | boolean
     connect?: BranchWhereUniqueInput
     update?: XOR<XOR<BranchUpdateToOneWithWhereWithoutOrdersInput, BranchUpdateWithoutOrdersInput>, BranchUncheckedUpdateWithoutOrdersInput>
+  }
+
+  export type WarehouseUpdateOneWithoutOrdersNestedInput = {
+    create?: XOR<WarehouseCreateWithoutOrdersInput, WarehouseUncheckedCreateWithoutOrdersInput>
+    connectOrCreate?: WarehouseCreateOrConnectWithoutOrdersInput
+    upsert?: WarehouseUpsertWithoutOrdersInput
+    disconnect?: WarehouseWhereInput | boolean
+    delete?: WarehouseWhereInput | boolean
+    connect?: WarehouseWhereUniqueInput
+    update?: XOR<XOR<WarehouseUpdateToOneWithWhereWithoutOrdersInput, WarehouseUpdateWithoutOrdersInput>, WarehouseUncheckedUpdateWithoutOrdersInput>
   }
 
   export type OrderTimelineUpdateManyWithoutOrderNestedInput = {
@@ -50837,11 +50944,25 @@ export namespace Prisma {
     connect?: WarehouseInventoryWhereUniqueInput | WarehouseInventoryWhereUniqueInput[]
   }
 
+  export type OrderCreateNestedManyWithoutWarehouseInput = {
+    create?: XOR<OrderCreateWithoutWarehouseInput, OrderUncheckedCreateWithoutWarehouseInput> | OrderCreateWithoutWarehouseInput[] | OrderUncheckedCreateWithoutWarehouseInput[]
+    connectOrCreate?: OrderCreateOrConnectWithoutWarehouseInput | OrderCreateOrConnectWithoutWarehouseInput[]
+    createMany?: OrderCreateManyWarehouseInputEnvelope
+    connect?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+  }
+
   export type WarehouseInventoryUncheckedCreateNestedManyWithoutWarehouseInput = {
     create?: XOR<WarehouseInventoryCreateWithoutWarehouseInput, WarehouseInventoryUncheckedCreateWithoutWarehouseInput> | WarehouseInventoryCreateWithoutWarehouseInput[] | WarehouseInventoryUncheckedCreateWithoutWarehouseInput[]
     connectOrCreate?: WarehouseInventoryCreateOrConnectWithoutWarehouseInput | WarehouseInventoryCreateOrConnectWithoutWarehouseInput[]
     createMany?: WarehouseInventoryCreateManyWarehouseInputEnvelope
     connect?: WarehouseInventoryWhereUniqueInput | WarehouseInventoryWhereUniqueInput[]
+  }
+
+  export type OrderUncheckedCreateNestedManyWithoutWarehouseInput = {
+    create?: XOR<OrderCreateWithoutWarehouseInput, OrderUncheckedCreateWithoutWarehouseInput> | OrderCreateWithoutWarehouseInput[] | OrderUncheckedCreateWithoutWarehouseInput[]
+    connectOrCreate?: OrderCreateOrConnectWithoutWarehouseInput | OrderCreateOrConnectWithoutWarehouseInput[]
+    createMany?: OrderCreateManyWarehouseInputEnvelope
+    connect?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
   }
 
   export type OrganizationUpdateOneWithoutWarehousesNestedInput = {
@@ -50878,6 +50999,20 @@ export namespace Prisma {
     deleteMany?: WarehouseInventoryScalarWhereInput | WarehouseInventoryScalarWhereInput[]
   }
 
+  export type OrderUpdateManyWithoutWarehouseNestedInput = {
+    create?: XOR<OrderCreateWithoutWarehouseInput, OrderUncheckedCreateWithoutWarehouseInput> | OrderCreateWithoutWarehouseInput[] | OrderUncheckedCreateWithoutWarehouseInput[]
+    connectOrCreate?: OrderCreateOrConnectWithoutWarehouseInput | OrderCreateOrConnectWithoutWarehouseInput[]
+    upsert?: OrderUpsertWithWhereUniqueWithoutWarehouseInput | OrderUpsertWithWhereUniqueWithoutWarehouseInput[]
+    createMany?: OrderCreateManyWarehouseInputEnvelope
+    set?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+    disconnect?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+    delete?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+    connect?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+    update?: OrderUpdateWithWhereUniqueWithoutWarehouseInput | OrderUpdateWithWhereUniqueWithoutWarehouseInput[]
+    updateMany?: OrderUpdateManyWithWhereWithoutWarehouseInput | OrderUpdateManyWithWhereWithoutWarehouseInput[]
+    deleteMany?: OrderScalarWhereInput | OrderScalarWhereInput[]
+  }
+
   export type WarehouseInventoryUncheckedUpdateManyWithoutWarehouseNestedInput = {
     create?: XOR<WarehouseInventoryCreateWithoutWarehouseInput, WarehouseInventoryUncheckedCreateWithoutWarehouseInput> | WarehouseInventoryCreateWithoutWarehouseInput[] | WarehouseInventoryUncheckedCreateWithoutWarehouseInput[]
     connectOrCreate?: WarehouseInventoryCreateOrConnectWithoutWarehouseInput | WarehouseInventoryCreateOrConnectWithoutWarehouseInput[]
@@ -50890,6 +51025,20 @@ export namespace Prisma {
     update?: WarehouseInventoryUpdateWithWhereUniqueWithoutWarehouseInput | WarehouseInventoryUpdateWithWhereUniqueWithoutWarehouseInput[]
     updateMany?: WarehouseInventoryUpdateManyWithWhereWithoutWarehouseInput | WarehouseInventoryUpdateManyWithWhereWithoutWarehouseInput[]
     deleteMany?: WarehouseInventoryScalarWhereInput | WarehouseInventoryScalarWhereInput[]
+  }
+
+  export type OrderUncheckedUpdateManyWithoutWarehouseNestedInput = {
+    create?: XOR<OrderCreateWithoutWarehouseInput, OrderUncheckedCreateWithoutWarehouseInput> | OrderCreateWithoutWarehouseInput[] | OrderUncheckedCreateWithoutWarehouseInput[]
+    connectOrCreate?: OrderCreateOrConnectWithoutWarehouseInput | OrderCreateOrConnectWithoutWarehouseInput[]
+    upsert?: OrderUpsertWithWhereUniqueWithoutWarehouseInput | OrderUpsertWithWhereUniqueWithoutWarehouseInput[]
+    createMany?: OrderCreateManyWarehouseInputEnvelope
+    set?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+    disconnect?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+    delete?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+    connect?: OrderWhereUniqueInput | OrderWhereUniqueInput[]
+    update?: OrderUpdateWithWhereUniqueWithoutWarehouseInput | OrderUpdateWithWhereUniqueWithoutWarehouseInput[]
+    updateMany?: OrderUpdateManyWithWhereWithoutWarehouseInput | OrderUpdateManyWithWhereWithoutWarehouseInput[]
+    deleteMany?: OrderScalarWhereInput | OrderScalarWhereInput[]
   }
 
   export type OrganizationCreateNestedOneWithoutWalletsInput = {
@@ -52812,6 +52961,33 @@ export namespace Prisma {
     create: XOR<BranchCreateWithoutOrdersInput, BranchUncheckedCreateWithoutOrdersInput>
   }
 
+  export type WarehouseCreateWithoutOrdersInput = {
+    id?: string
+    name: string
+    location?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization?: OrganizationCreateNestedOneWithoutWarehousesInput
+    branch?: BranchCreateNestedOneWithoutWarehousesInput
+    inventory?: WarehouseInventoryCreateNestedManyWithoutWarehouseInput
+  }
+
+  export type WarehouseUncheckedCreateWithoutOrdersInput = {
+    id?: string
+    organizationId?: string | null
+    branchId?: string | null
+    name: string
+    location?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    inventory?: WarehouseInventoryUncheckedCreateNestedManyWithoutWarehouseInput
+  }
+
+  export type WarehouseCreateOrConnectWithoutOrdersInput = {
+    where: WarehouseWhereUniqueInput
+    create: XOR<WarehouseCreateWithoutOrdersInput, WarehouseUncheckedCreateWithoutOrdersInput>
+  }
+
   export type OrderTimelineCreateWithoutOrderInput = {
     id?: string
     status: string
@@ -53317,6 +53493,39 @@ export namespace Prisma {
     warehouses?: WarehouseUncheckedUpdateManyWithoutBranchNestedInput
   }
 
+  export type WarehouseUpsertWithoutOrdersInput = {
+    update: XOR<WarehouseUpdateWithoutOrdersInput, WarehouseUncheckedUpdateWithoutOrdersInput>
+    create: XOR<WarehouseCreateWithoutOrdersInput, WarehouseUncheckedCreateWithoutOrdersInput>
+    where?: WarehouseWhereInput
+  }
+
+  export type WarehouseUpdateToOneWithWhereWithoutOrdersInput = {
+    where?: WarehouseWhereInput
+    data: XOR<WarehouseUpdateWithoutOrdersInput, WarehouseUncheckedUpdateWithoutOrdersInput>
+  }
+
+  export type WarehouseUpdateWithoutOrdersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    location?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneWithoutWarehousesNestedInput
+    branch?: BranchUpdateOneWithoutWarehousesNestedInput
+    inventory?: WarehouseInventoryUpdateManyWithoutWarehouseNestedInput
+  }
+
+  export type WarehouseUncheckedUpdateWithoutOrdersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    location?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    inventory?: WarehouseInventoryUncheckedUpdateManyWithoutWarehouseNestedInput
+  }
+
   export type OrderTimelineUpsertWithWhereUniqueWithoutOrderInput = {
     where: OrderTimelineWhereUniqueInput
     update: XOR<OrderTimelineUpdateWithoutOrderInput, OrderTimelineUncheckedUpdateWithoutOrderInput>
@@ -53509,6 +53718,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     shipmentLogs?: ShipmentLogCreateNestedManyWithoutOrderInput
@@ -53548,6 +53758,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -53613,6 +53824,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     shipmentLogs?: ShipmentLogUpdateManyWithoutOrderNestedInput
@@ -53652,6 +53864,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -53701,6 +53914,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
     shipmentLogs?: ShipmentLogCreateNestedManyWithoutOrderInput
@@ -53740,6 +53954,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -53805,6 +54020,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
     shipmentLogs?: ShipmentLogUpdateManyWithoutOrderNestedInput
@@ -53844,6 +54060,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -53893,6 +54110,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
     shipmentLogs?: ShipmentLogCreateNestedManyWithoutOrderInput
@@ -53932,6 +54150,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -53997,6 +54216,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
     shipmentLogs?: ShipmentLogUpdateManyWithoutOrderNestedInput
@@ -54036,6 +54256,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -54209,6 +54430,7 @@ export namespace Prisma {
     driverSettlement?: DriverSettlementCreateNestedOneWithoutOrdersInput
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -54248,6 +54470,7 @@ export namespace Prisma {
     lat?: number | null
     lng?: number | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -54547,6 +54770,7 @@ export namespace Prisma {
     lng?: FloatNullableFilter<"Order"> | number | null
     driverId?: StringNullableFilter<"Order"> | string | null
     branchId?: StringNullableFilter<"Order"> | string | null
+    warehouseId?: StringNullableFilter<"Order"> | string | null
     warehouseStatus?: StringFilter<"Order"> | string
     paymentMethod?: StringFilter<"Order"> | string
     collectedAt?: DateTimeNullableFilter<"Order"> | Date | string | null
@@ -54744,6 +54968,7 @@ export namespace Prisma {
     driverSettlement?: DriverSettlementCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -54783,6 +55008,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -54991,6 +55217,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -55030,6 +55257,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -55368,6 +55596,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     organization?: OrganizationCreateNestedOneWithoutWarehousesInput
     branch?: BranchCreateNestedOneWithoutWarehousesInput
+    orders?: OrderCreateNestedManyWithoutWarehouseInput
   }
 
   export type WarehouseUncheckedCreateWithoutInventoryInput = {
@@ -55378,6 +55607,7 @@ export namespace Prisma {
     location?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    orders?: OrderUncheckedCreateNestedManyWithoutWarehouseInput
   }
 
   export type WarehouseCreateOrConnectWithoutInventoryInput = {
@@ -55514,6 +55744,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneWithoutWarehousesNestedInput
     branch?: BranchUpdateOneWithoutWarehousesNestedInput
+    orders?: OrderUpdateManyWithoutWarehouseNestedInput
   }
 
   export type WarehouseUncheckedUpdateWithoutInventoryInput = {
@@ -55524,6 +55755,7 @@ export namespace Prisma {
     location?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    orders?: OrderUncheckedUpdateManyWithoutWarehouseNestedInput
   }
 
   export type OrganizationCreateWithoutBranchesInput = {
@@ -55630,6 +55862,7 @@ export namespace Prisma {
     driverSettlement?: DriverSettlementCreateNestedOneWithoutOrdersInput
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -55669,6 +55902,7 @@ export namespace Prisma {
     lat?: number | null
     lng?: number | null
     driverId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -55796,6 +56030,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     organization?: OrganizationCreateNestedOneWithoutWarehousesInput
     inventory?: WarehouseInventoryCreateNestedManyWithoutWarehouseInput
+    orders?: OrderCreateNestedManyWithoutWarehouseInput
   }
 
   export type WarehouseUncheckedCreateWithoutBranchInput = {
@@ -55806,6 +56041,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     inventory?: WarehouseInventoryUncheckedCreateNestedManyWithoutWarehouseInput
+    orders?: OrderUncheckedCreateNestedManyWithoutWarehouseInput
   }
 
   export type WarehouseCreateOrConnectWithoutBranchInput = {
@@ -56142,6 +56378,105 @@ export namespace Prisma {
     data: WarehouseInventoryCreateManyWarehouseInput | WarehouseInventoryCreateManyWarehouseInput[]
   }
 
+  export type OrderCreateWithoutWarehouseInput = {
+    id?: string
+    trackingId: string
+    orderCode?: string | null
+    customerName: string
+    customerPhone: string
+    governorate?: string | null
+    deliveryAddress: string
+    pickupAddress?: string | null
+    codAmount?: number
+    currency?: string
+    status?: string
+    shippingWorkflowEnabled?: boolean
+    notes?: string | null
+    phone2?: string | null
+    area?: string | null
+    landmark?: string | null
+    productName?: string
+    quantity?: number
+    pickupBranch?: string | null
+    deliveryType?: string | null
+    driverLat?: number | null
+    driverLng?: number | null
+    lat?: number | null
+    lng?: number | null
+    warehouseStatus?: string
+    paymentMethod?: string
+    collectedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    tenant?: TenantCreateNestedOneWithoutOrdersInput
+    organization?: OrganizationCreateNestedOneWithoutOrdersInput
+    merchant?: MerchantCreateNestedOneWithoutOrdersInput
+    settlement?: SettlementCreateNestedOneWithoutOrdersInput
+    driverSettlement?: DriverSettlementCreateNestedOneWithoutOrdersInput
+    customer?: CustomerCreateNestedOneWithoutOrdersInput
+    driver?: DriverCreateNestedOneWithoutOrdersInput
+    branch?: BranchCreateNestedOneWithoutOrdersInput
+    timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
+    events?: OrderEventCreateNestedManyWithoutOrderInput
+    statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
+    shipmentLogs?: ShipmentLogCreateNestedManyWithoutOrderInput
+    routeStop?: RouteStopCreateNestedOneWithoutOrderInput
+  }
+
+  export type OrderUncheckedCreateWithoutWarehouseInput = {
+    id?: string
+    tenantId?: string | null
+    organizationId?: string | null
+    trackingId: string
+    orderCode?: string | null
+    merchantId?: string | null
+    settlementId?: string | null
+    driverSettlementId?: string | null
+    customerId?: string | null
+    customerName: string
+    customerPhone: string
+    governorate?: string | null
+    deliveryAddress: string
+    pickupAddress?: string | null
+    codAmount?: number
+    currency?: string
+    status?: string
+    shippingWorkflowEnabled?: boolean
+    notes?: string | null
+    phone2?: string | null
+    area?: string | null
+    landmark?: string | null
+    productName?: string
+    quantity?: number
+    pickupBranch?: string | null
+    deliveryType?: string | null
+    driverLat?: number | null
+    driverLng?: number | null
+    lat?: number | null
+    lng?: number | null
+    driverId?: string | null
+    branchId?: string | null
+    warehouseStatus?: string
+    paymentMethod?: string
+    collectedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    timeline?: OrderTimelineUncheckedCreateNestedManyWithoutOrderInput
+    events?: OrderEventUncheckedCreateNestedManyWithoutOrderInput
+    statusHistory?: OrderStatusHistoryUncheckedCreateNestedManyWithoutOrderInput
+    shipmentLogs?: ShipmentLogUncheckedCreateNestedManyWithoutOrderInput
+    routeStop?: RouteStopUncheckedCreateNestedOneWithoutOrderInput
+  }
+
+  export type OrderCreateOrConnectWithoutWarehouseInput = {
+    where: OrderWhereUniqueInput
+    create: XOR<OrderCreateWithoutWarehouseInput, OrderUncheckedCreateWithoutWarehouseInput>
+  }
+
+  export type OrderCreateManyWarehouseInputEnvelope = {
+    data: OrderCreateManyWarehouseInput | OrderCreateManyWarehouseInput[]
+  }
+
   export type OrganizationUpsertWithoutWarehousesInput = {
     update: XOR<OrganizationUpdateWithoutWarehousesInput, OrganizationUncheckedUpdateWithoutWarehousesInput>
     create: XOR<OrganizationCreateWithoutWarehousesInput, OrganizationUncheckedCreateWithoutWarehousesInput>
@@ -56266,6 +56601,22 @@ export namespace Prisma {
   export type WarehouseInventoryUpdateManyWithWhereWithoutWarehouseInput = {
     where: WarehouseInventoryScalarWhereInput
     data: XOR<WarehouseInventoryUpdateManyMutationInput, WarehouseInventoryUncheckedUpdateManyWithoutWarehouseInput>
+  }
+
+  export type OrderUpsertWithWhereUniqueWithoutWarehouseInput = {
+    where: OrderWhereUniqueInput
+    update: XOR<OrderUpdateWithoutWarehouseInput, OrderUncheckedUpdateWithoutWarehouseInput>
+    create: XOR<OrderCreateWithoutWarehouseInput, OrderUncheckedCreateWithoutWarehouseInput>
+  }
+
+  export type OrderUpdateWithWhereUniqueWithoutWarehouseInput = {
+    where: OrderWhereUniqueInput
+    data: XOR<OrderUpdateWithoutWarehouseInput, OrderUncheckedUpdateWithoutWarehouseInput>
+  }
+
+  export type OrderUpdateManyWithWhereWithoutWarehouseInput = {
+    where: OrderScalarWhereInput
+    data: XOR<OrderUpdateManyMutationInput, OrderUncheckedUpdateManyWithoutWarehouseInput>
   }
 
   export type OrganizationCreateWithoutWalletsInput = {
@@ -56627,6 +56978,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -56666,6 +57018,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -56795,6 +57148,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     branch?: BranchCreateNestedOneWithoutWarehousesInput
     inventory?: WarehouseInventoryCreateNestedManyWithoutWarehouseInput
+    orders?: OrderCreateNestedManyWithoutWarehouseInput
   }
 
   export type WarehouseUncheckedCreateWithoutOrganizationInput = {
@@ -56805,6 +57159,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     inventory?: WarehouseInventoryUncheckedCreateNestedManyWithoutWarehouseInput
+    orders?: OrderUncheckedCreateNestedManyWithoutWarehouseInput
   }
 
   export type WarehouseCreateOrConnectWithoutOrganizationInput = {
@@ -57955,6 +58310,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -57994,6 +58350,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -58369,6 +58726,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -58408,6 +58766,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -58614,6 +58973,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -58653,6 +59013,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -58718,6 +59079,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -58757,6 +59119,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -58852,6 +59215,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -58891,6 +59255,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -60024,6 +60389,7 @@ export namespace Prisma {
     customer?: CustomerCreateNestedOneWithoutOrdersInput
     driver?: DriverCreateNestedOneWithoutOrdersInput
     branch?: BranchCreateNestedOneWithoutOrdersInput
+    warehouse?: WarehouseCreateNestedOneWithoutOrdersInput
     timeline?: OrderTimelineCreateNestedManyWithoutOrderInput
     events?: OrderEventCreateNestedManyWithoutOrderInput
     statusHistory?: OrderStatusHistoryCreateNestedManyWithoutOrderInput
@@ -60063,6 +60429,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -60161,6 +60528,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -60200,6 +60568,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -60415,6 +60784,7 @@ export namespace Prisma {
     lat?: number | null
     lng?: number | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -60485,6 +60855,7 @@ export namespace Prisma {
     driverSettlement?: DriverSettlementUpdateOneWithoutOrdersNestedInput
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -60524,6 +60895,7 @@ export namespace Prisma {
     lat?: NullableFloatFieldUpdateOperationsInput | number | null
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -60568,6 +60940,7 @@ export namespace Prisma {
     lat?: NullableFloatFieldUpdateOperationsInput | number | null
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -60689,6 +61062,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -60733,6 +61107,7 @@ export namespace Prisma {
     driverSettlement?: DriverSettlementUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -60772,6 +61147,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -60816,6 +61192,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -60855,6 +61232,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -60899,6 +61277,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -60938,6 +61317,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -60982,6 +61362,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -61021,6 +61402,7 @@ export namespace Prisma {
     lat?: number | null
     lng?: number | null
     driverId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -61110,6 +61492,7 @@ export namespace Prisma {
     driverSettlement?: DriverSettlementUpdateOneWithoutOrdersNestedInput
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -61149,6 +61532,7 @@ export namespace Prisma {
     lat?: NullableFloatFieldUpdateOperationsInput | number | null
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -61193,6 +61577,7 @@ export namespace Prisma {
     lat?: NullableFloatFieldUpdateOperationsInput | number | null
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -61324,6 +61709,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     organization?: OrganizationUpdateOneWithoutWarehousesNestedInput
     inventory?: WarehouseInventoryUpdateManyWithoutWarehouseNestedInput
+    orders?: OrderUpdateManyWithoutWarehouseNestedInput
   }
 
   export type WarehouseUncheckedUpdateWithoutBranchInput = {
@@ -61334,6 +61720,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     inventory?: WarehouseInventoryUncheckedUpdateManyWithoutWarehouseNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutWarehouseNestedInput
   }
 
   export type WarehouseUncheckedUpdateManyWithoutBranchInput = {
@@ -61353,6 +61740,46 @@ export namespace Prisma {
     sku: string
     name: string
     quantity?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type OrderCreateManyWarehouseInput = {
+    id?: string
+    tenantId?: string | null
+    organizationId?: string | null
+    trackingId: string
+    orderCode?: string | null
+    merchantId?: string | null
+    settlementId?: string | null
+    driverSettlementId?: string | null
+    customerId?: string | null
+    customerName: string
+    customerPhone: string
+    governorate?: string | null
+    deliveryAddress: string
+    pickupAddress?: string | null
+    codAmount?: number
+    currency?: string
+    status?: string
+    shippingWorkflowEnabled?: boolean
+    notes?: string | null
+    phone2?: string | null
+    area?: string | null
+    landmark?: string | null
+    productName?: string
+    quantity?: number
+    pickupBranch?: string | null
+    deliveryType?: string | null
+    driverLat?: number | null
+    driverLng?: number | null
+    lat?: number | null
+    lng?: number | null
+    driverId?: string | null
+    branchId?: string | null
+    warehouseStatus?: string
+    paymentMethod?: string
+    collectedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -61389,6 +61816,136 @@ export namespace Prisma {
     sku?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     quantity?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type OrderUpdateWithoutWarehouseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    trackingId?: StringFieldUpdateOperationsInput | string
+    orderCode?: NullableStringFieldUpdateOperationsInput | string | null
+    customerName?: StringFieldUpdateOperationsInput | string
+    customerPhone?: StringFieldUpdateOperationsInput | string
+    governorate?: NullableStringFieldUpdateOperationsInput | string | null
+    deliveryAddress?: StringFieldUpdateOperationsInput | string
+    pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    codAmount?: FloatFieldUpdateOperationsInput | number
+    currency?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    shippingWorkflowEnabled?: BoolFieldUpdateOperationsInput | boolean
+    notes?: NullableStringFieldUpdateOperationsInput | string | null
+    phone2?: NullableStringFieldUpdateOperationsInput | string | null
+    area?: NullableStringFieldUpdateOperationsInput | string | null
+    landmark?: NullableStringFieldUpdateOperationsInput | string | null
+    productName?: StringFieldUpdateOperationsInput | string
+    quantity?: IntFieldUpdateOperationsInput | number
+    pickupBranch?: NullableStringFieldUpdateOperationsInput | string | null
+    deliveryType?: NullableStringFieldUpdateOperationsInput | string | null
+    driverLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    driverLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    lat?: NullableFloatFieldUpdateOperationsInput | number | null
+    lng?: NullableFloatFieldUpdateOperationsInput | number | null
+    warehouseStatus?: StringFieldUpdateOperationsInput | string
+    paymentMethod?: StringFieldUpdateOperationsInput | string
+    collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    tenant?: TenantUpdateOneWithoutOrdersNestedInput
+    organization?: OrganizationUpdateOneWithoutOrdersNestedInput
+    merchant?: MerchantUpdateOneWithoutOrdersNestedInput
+    settlement?: SettlementUpdateOneWithoutOrdersNestedInput
+    driverSettlement?: DriverSettlementUpdateOneWithoutOrdersNestedInput
+    customer?: CustomerUpdateOneWithoutOrdersNestedInput
+    driver?: DriverUpdateOneWithoutOrdersNestedInput
+    branch?: BranchUpdateOneWithoutOrdersNestedInput
+    timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
+    events?: OrderEventUpdateManyWithoutOrderNestedInput
+    statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
+    shipmentLogs?: ShipmentLogUpdateManyWithoutOrderNestedInput
+    routeStop?: RouteStopUpdateOneWithoutOrderNestedInput
+  }
+
+  export type OrderUncheckedUpdateWithoutWarehouseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    tenantId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    trackingId?: StringFieldUpdateOperationsInput | string
+    orderCode?: NullableStringFieldUpdateOperationsInput | string | null
+    merchantId?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementId?: NullableStringFieldUpdateOperationsInput | string | null
+    driverSettlementId?: NullableStringFieldUpdateOperationsInput | string | null
+    customerId?: NullableStringFieldUpdateOperationsInput | string | null
+    customerName?: StringFieldUpdateOperationsInput | string
+    customerPhone?: StringFieldUpdateOperationsInput | string
+    governorate?: NullableStringFieldUpdateOperationsInput | string | null
+    deliveryAddress?: StringFieldUpdateOperationsInput | string
+    pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    codAmount?: FloatFieldUpdateOperationsInput | number
+    currency?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    shippingWorkflowEnabled?: BoolFieldUpdateOperationsInput | boolean
+    notes?: NullableStringFieldUpdateOperationsInput | string | null
+    phone2?: NullableStringFieldUpdateOperationsInput | string | null
+    area?: NullableStringFieldUpdateOperationsInput | string | null
+    landmark?: NullableStringFieldUpdateOperationsInput | string | null
+    productName?: StringFieldUpdateOperationsInput | string
+    quantity?: IntFieldUpdateOperationsInput | number
+    pickupBranch?: NullableStringFieldUpdateOperationsInput | string | null
+    deliveryType?: NullableStringFieldUpdateOperationsInput | string | null
+    driverLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    driverLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    lat?: NullableFloatFieldUpdateOperationsInput | number | null
+    lng?: NullableFloatFieldUpdateOperationsInput | number | null
+    driverId?: NullableStringFieldUpdateOperationsInput | string | null
+    branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseStatus?: StringFieldUpdateOperationsInput | string
+    paymentMethod?: StringFieldUpdateOperationsInput | string
+    collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    timeline?: OrderTimelineUncheckedUpdateManyWithoutOrderNestedInput
+    events?: OrderEventUncheckedUpdateManyWithoutOrderNestedInput
+    statusHistory?: OrderStatusHistoryUncheckedUpdateManyWithoutOrderNestedInput
+    shipmentLogs?: ShipmentLogUncheckedUpdateManyWithoutOrderNestedInput
+    routeStop?: RouteStopUncheckedUpdateOneWithoutOrderNestedInput
+  }
+
+  export type OrderUncheckedUpdateManyWithoutWarehouseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    tenantId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    trackingId?: StringFieldUpdateOperationsInput | string
+    orderCode?: NullableStringFieldUpdateOperationsInput | string | null
+    merchantId?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementId?: NullableStringFieldUpdateOperationsInput | string | null
+    driverSettlementId?: NullableStringFieldUpdateOperationsInput | string | null
+    customerId?: NullableStringFieldUpdateOperationsInput | string | null
+    customerName?: StringFieldUpdateOperationsInput | string
+    customerPhone?: StringFieldUpdateOperationsInput | string
+    governorate?: NullableStringFieldUpdateOperationsInput | string | null
+    deliveryAddress?: StringFieldUpdateOperationsInput | string
+    pickupAddress?: NullableStringFieldUpdateOperationsInput | string | null
+    codAmount?: FloatFieldUpdateOperationsInput | number
+    currency?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    shippingWorkflowEnabled?: BoolFieldUpdateOperationsInput | boolean
+    notes?: NullableStringFieldUpdateOperationsInput | string | null
+    phone2?: NullableStringFieldUpdateOperationsInput | string | null
+    area?: NullableStringFieldUpdateOperationsInput | string | null
+    landmark?: NullableStringFieldUpdateOperationsInput | string | null
+    productName?: StringFieldUpdateOperationsInput | string
+    quantity?: IntFieldUpdateOperationsInput | number
+    pickupBranch?: NullableStringFieldUpdateOperationsInput | string | null
+    deliveryType?: NullableStringFieldUpdateOperationsInput | string | null
+    driverLat?: NullableFloatFieldUpdateOperationsInput | number | null
+    driverLng?: NullableFloatFieldUpdateOperationsInput | number | null
+    lat?: NullableFloatFieldUpdateOperationsInput | number | null
+    lng?: NullableFloatFieldUpdateOperationsInput | number | null
+    driverId?: NullableStringFieldUpdateOperationsInput | string | null
+    branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseStatus?: StringFieldUpdateOperationsInput | string
+    paymentMethod?: StringFieldUpdateOperationsInput | string
+    collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -61500,6 +62057,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -61707,6 +62265,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -61746,6 +62305,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -61790,6 +62350,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -61920,6 +62481,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     branch?: BranchUpdateOneWithoutWarehousesNestedInput
     inventory?: WarehouseInventoryUpdateManyWithoutWarehouseNestedInput
+    orders?: OrderUpdateManyWithoutWarehouseNestedInput
   }
 
   export type WarehouseUncheckedUpdateWithoutOrganizationInput = {
@@ -61930,6 +62492,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     inventory?: WarehouseInventoryUncheckedUpdateManyWithoutWarehouseNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutWarehouseNestedInput
   }
 
   export type WarehouseUncheckedUpdateManyWithoutOrganizationInput = {
@@ -62284,6 +62847,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -62387,6 +62951,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -62426,6 +62991,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -62470,6 +63036,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -62589,6 +63156,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -62642,6 +63210,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -62681,6 +63250,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -62725,6 +63295,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -62793,6 +63364,7 @@ export namespace Prisma {
     lng?: number | null
     driverId?: string | null
     branchId?: string | null
+    warehouseId?: string | null
     warehouseStatus?: string
     paymentMethod?: string
     collectedAt?: Date | string | null
@@ -62837,6 +63409,7 @@ export namespace Prisma {
     customer?: CustomerUpdateOneWithoutOrdersNestedInput
     driver?: DriverUpdateOneWithoutOrdersNestedInput
     branch?: BranchUpdateOneWithoutOrdersNestedInput
+    warehouse?: WarehouseUpdateOneWithoutOrdersNestedInput
     timeline?: OrderTimelineUpdateManyWithoutOrderNestedInput
     events?: OrderEventUpdateManyWithoutOrderNestedInput
     statusHistory?: OrderStatusHistoryUpdateManyWithoutOrderNestedInput
@@ -62876,6 +63449,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -62920,6 +63494,7 @@ export namespace Prisma {
     lng?: NullableFloatFieldUpdateOperationsInput | number | null
     driverId?: NullableStringFieldUpdateOperationsInput | string | null
     branchId?: NullableStringFieldUpdateOperationsInput | string | null
+    warehouseId?: NullableStringFieldUpdateOperationsInput | string | null
     warehouseStatus?: StringFieldUpdateOperationsInput | string
     paymentMethod?: StringFieldUpdateOperationsInput | string
     collectedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null

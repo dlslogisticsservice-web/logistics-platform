@@ -25,7 +25,12 @@ export const GET = withAuth(async (request) => {
     const merchants = await prisma.merchant.findMany({
       where: merchantWhere,
       orderBy: { createdAt: 'desc' },
-      include: { orders: true },
+      include: {
+        orders: true,
+        organization: {
+          select: { id: true, name: true },
+        },
+      },
     });
     return NextResponse.json({ success: true, data: merchants });
   } catch (err: unknown) {
@@ -44,12 +49,41 @@ export const POST = withAuth(async (request, ctx) => {
       return NextResponse.json({ success: false, message: 'Tenant context not found' }, { status: 403 });
     }
 
+    const normalizedCompanyName = String(data.companyName || '').trim();
+    if (!normalizedCompanyName) {
+      return NextResponse.json({ success: false, message: 'Company name is required' }, { status: 400 });
+    }
+
+    const sameOrgExisting = await prisma.merchant.findFirst({
+      where: {
+        organizationId,
+        OR: [
+          { companyName: normalizedCompanyName },
+          { name: normalizedCompanyName },
+        ],
+      },
+      select: { id: true, companyName: true },
+    });
+
+    if (sameOrgExisting) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'MERCHANT_ALREADY_EXISTS',
+          message: 'A merchant with this name already exists in your organization.',
+        },
+        { status: 409 }
+      );
+    }
+
     const resolvedShippingStatus = data.shippingStatus ?? 'PENDING';
 
     const result = await prisma.$transaction(async (tx) => {
       const merchant = await tx.merchant.create({
         data: {
-          companyName: data.companyName,
+          companyName: normalizedCompanyName,
+          // Required to avoid falling back to schema default "Default" which is globally unique.
+          name: normalizedCompanyName,
           contactName: data.contactName ?? null,
           phone: data.phone ?? null,
           email: data.email ?? null,
@@ -81,8 +115,26 @@ export const POST = withAuth(async (request, ctx) => {
     });
 
     return NextResponse.json({ success: true, data: result });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Internal server error';
-    return NextResponse.json({ success: false, message }, { status: 500 });
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    const target = Array.isArray(err?.meta?.target)
+      ? err.meta.target.map((item: unknown) => String(item)).join(',')
+      : String(err?.meta?.target || '');
+
+    if (code === 'P2002') {
+      const isNameCollision = target.includes('name') || target.includes('companyName');
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'MERCHANT_ALREADY_EXISTS',
+          message: isNameCollision
+            ? 'A merchant with this name already exists. Please use a different name.'
+            : 'A merchant with these details already exists.',
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({ success: false, message: 'Failed to create merchant' }, { status: 500 });
   }
 });

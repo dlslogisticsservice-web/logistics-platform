@@ -11,27 +11,54 @@ const TEMPLATES = [
 ];
 
 export default function PrintLabelPage() {
-  const [search, setSearch]   = useState("");
-  const [orders, setOrders]   = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [search, setSearch]     = useState("");
+  const [orders, setOrders]     = useState<any[]>([]);
+  const [loading, setLoading]   = useState(false);
+  const [searchErr, setSearchErr] = useState("");
+  const [hasSearched, setHasSearched] = useState(false);
   const [selected, setSelected] = useState<any>(null);
   const [template, setTemplate] = useState("1");
-  const [copies, setCopies]   = useState(1);
+  const [copies, setCopies]     = useState(1);
 
   async function searchOrders() {
-    if (!search.trim()) return;
+    const q = search.trim();
+    if (!q) return;
     setLoading(true);
+    setSearchErr("");
+    setSelected(null);
+    setHasSearched(true);
     try {
-      const r = await fetch(`/api/orders?search=${encodeURIComponent(search)}&limit=10`);
+      const r = await fetch(`/api/orders?search=${encodeURIComponent(q)}&limit=10`);
+      if (!r.ok) {
+        setSearchErr(`خطأ في البحث (${r.status})`);
+        setOrders([]);
+        return;
+      }
       const d = await r.json();
-      setOrders(d.data || d.orders || []);
-    } catch {} finally { setLoading(false); }
+      // API returns { success, data, nextCursor } — support legacy shapes too
+      const list: any[] = Array.isArray(d.data) ? d.data
+        : Array.isArray(d.orders) ? d.orders
+        : [];
+      setOrders(list);
+      if (list.length === 0) setSearchErr("لا توجد نتائج مطابقة");
+    } catch {
+      setSearchErr("تعذر الاتصال بالخادم");
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleSelect(o: any) {
+    // Ensure the object has the id the label API needs
+    if (o?.id) setSelected(o);
   }
 
   function printLabel(orderId: string) {
+    if (!orderId) return;
     for (let i = 0; i < copies; i++) {
       setTimeout(() => {
-        window.open(`/api/orders/label?orderId=${orderId}&template=${template}`, "_blank");
+        window.open(`/api/orders/label?orderId=${encodeURIComponent(orderId)}&template=${template}`, "_blank");
       }, i * 300);
     }
   }
@@ -71,13 +98,18 @@ export default function PrintLabelPage() {
             </div>
             {loading ? (
               <div style={{ padding: 32, textAlign: "center", color: "var(--muted)" }}>جاري البحث...</div>
-            ) : orders.length === 0 ? (
+            ) : searchErr ? (
+              <div style={{ padding: 32, textAlign: "center", color: "var(--muted)" }}>
+                <Package size={32} style={{ marginBottom: 8, opacity: 0.3 }} />
+                <p style={{ fontSize: 13 }}>{searchErr}</p>
+              </div>
+            ) : !hasSearched ? (
               <div style={{ padding: 32, textAlign: "center", color: "var(--muted)" }}>
                 <Package size={32} style={{ marginBottom: 8, opacity: 0.3 }} />
                 <p>ابحث عن أوردر للطباعة</p>
               </div>
             ) : orders.map(o => (
-              <div key={o.id} onClick={() => setSelected(o)}
+              <div key={o.id} onClick={() => handleSelect(o)}
                 style={{ padding: "12px 16px", borderBottom: "1px solid var(--border)", cursor: "pointer", background: selected?.id === o.id ? "var(--primary)" : "transparent", transition: "all 0.15s" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                   <div>

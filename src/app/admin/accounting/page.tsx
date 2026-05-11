@@ -41,157 +41,36 @@ interface BalanceRow {
   orders: number;
 }
 
-const ORDERS_STORAGE_KEY = "logistics_demo_orders_v1";
 const HISTORY_STORAGE_KEY = "logistics_settlement_history_v1";
+const DRIVER_SETTLED_STORAGE_KEY = "logistics_accounting_driver_settled_orders_v1";
+const MERCHANT_SETTLED_STORAGE_KEY = "logistics_accounting_merchant_settled_orders_v1";
 
-const MOCK_ORDERS: LogisticsOrder[] = [
-  {
-    id: "ord_1001",
-    trackingId: "TRK-1001",
-    customer: "Mahmoud Adel",
-    address: "Nasr City, Cairo",
-    status: "DELIVERED",
-    driverId: "drv_1",
-    driverName: "Ahmed Hassan",
-    merchantId: "mer_1",
-    merchantName: "Nile Store",
-    amount: 320,
-    codCollected: 320,
-    createdAt: new Date(Date.now() - 6 * 86400000).toISOString(),
-    outsourcedDriverCompany: null,
-    driverSettled: false,
-    merchantSettled: false,
-  },
-  {
-    id: "ord_1002",
-    trackingId: "TRK-1002",
-    customer: "Sara Nabil",
-    address: "Dokki, Giza",
-    status: "IN_TRANSIT",
-    driverId: "drv_2",
-    driverName: "Ali Mostafa",
-    merchantId: "mer_2",
-    merchantName: "Fresh Basket",
-    amount: 180,
-    codCollected: 0,
-    createdAt: new Date(Date.now() - 5 * 86400000).toISOString(),
-    outsourcedDriverCompany: null,
-    driverSettled: false,
-    merchantSettled: false,
-  },
-  {
-    id: "ord_1003",
-    trackingId: "TRK-1003",
-    customer: "Youssef Tarek",
-    address: "Smouha, Alexandria",
-    status: "PICKED_UP",
-    driverId: "drv_3",
-    driverName: "Omar Khaled",
-    merchantId: "mer_1",
-    merchantName: "Nile Store",
-    amount: 450,
-    codCollected: 0,
-    createdAt: new Date(Date.now() - 4 * 86400000).toISOString(),
-    outsourcedDriverCompany: "Swift Outsource",
-    driverSettled: false,
-    merchantSettled: false,
-  },
-  {
-    id: "ord_1004",
-    trackingId: "TRK-1004",
-    customer: "Mona Fawzy",
-    address: "Zayed, Giza",
-    status: "ASSIGNED",
-    driverId: "drv_4",
-    driverName: "Kareem Hany",
-    merchantId: "mer_3",
-    merchantName: "HomePlus",
-    amount: 210,
-    codCollected: 0,
-    createdAt: new Date(Date.now() - 3 * 86400000).toISOString(),
-    outsourcedDriverCompany: null,
-    driverSettled: false,
-    merchantSettled: false,
-  },
-  {
-    id: "ord_1005",
-    trackingId: "TRK-1005",
-    customer: "Ibrahim Samir",
-    address: "Agouza, Giza",
-    status: "DELIVERED",
-    driverId: "drv_1",
-    driverName: "Ahmed Hassan",
-    merchantId: "mer_2",
-    merchantName: "Fresh Basket",
-    amount: 290,
-    codCollected: 290,
-    createdAt: new Date(Date.now() - 2 * 86400000).toISOString(),
-    outsourcedDriverCompany: null,
-    driverSettled: true,
-    merchantSettled: false,
-  },
-  {
-    id: "ord_1006",
-    trackingId: "TRK-1006",
-    customer: "Noha Emad",
-    address: "Maadi, Cairo",
-    status: "PENDING",
-    driverId: null,
-    driverName: null,
-    merchantId: "mer_4",
-    merchantName: "TechHive",
-    amount: 980,
-    codCollected: 0,
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-    outsourcedDriverCompany: null,
-    driverSettled: false,
-    merchantSettled: false,
-  },
-  {
-    id: "ord_1007",
-    trackingId: "TRK-1007",
-    customer: "Hana Salah",
-    address: "Heliopolis, Cairo",
-    status: "IN_TRANSIT",
-    driverId: "drv_3",
-    driverName: "Omar Khaled",
-    merchantId: "mer_3",
-    merchantName: "HomePlus",
-    amount: 540,
-    codCollected: 0,
-    createdAt: new Date().toISOString(),
-    outsourcedDriverCompany: "Swift Outsource",
-    driverSettled: false,
-    merchantSettled: false,
-  },
-];
-
-function loadOrders(): LogisticsOrder[] {
+function loadSettledIds(key: string): Set<string> {
   if (typeof window === "undefined") {
-    return MOCK_ORDERS;
+    return new Set<string>();
   }
 
   try {
-    const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) {
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(MOCK_ORDERS));
-      return MOCK_ORDERS;
+      return new Set<string>();
     }
-
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return (parsed as LogisticsOrder[]).map((order) => ({
-        ...order,
-        driverSettled: Boolean(order.driverSettled),
-        merchantSettled: Boolean(order.merchantSettled),
-      }));
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.map((id) => String(id)));
     }
-  } catch (error) {
-    console.warn("[Accounting] Could not read orders. Falling back to mock data.", error);
+  } catch {
+    // Keep silent and default to empty set.
   }
 
-  localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(MOCK_ORDERS));
-  return MOCK_ORDERS;
+  return new Set<string>();
+}
+
+function saveSettledIds(key: string, values: Set<string>) {
+  if (typeof window === "undefined") {
+    return;
+  }
+  localStorage.setItem(key, JSON.stringify(Array.from(values)));
 }
 
 function loadHistory(): SettlementHistoryItem[] {
@@ -232,16 +111,119 @@ function loadHistory(): SettlementHistoryItem[] {
 export default function AccountingPage() {
   const { t } = useTranslation();
   const [mounted, setMounted] = useState(false);
-  const [orders, setOrders] = useState<LogisticsOrder[]>(loadOrders);
+  const [orders, setOrders] = useState<LogisticsOrder[]>([]);
+  const [merchants, setMerchants] = useState<Array<{ id: string; name: string }>>([]);
   const [settlementHistory, setSettlementHistory] = useState<SettlementHistoryItem[]>(loadHistory);
+  const [driverSettledIds, setDriverSettledIds] = useState<Set<string>>(() => loadSettledIds(DRIVER_SETTLED_STORAGE_KEY));
+  const [merchantSettledIds, setMerchantSettledIds] = useState<Set<string>>(() => loadSettledIds(MERCHANT_SETTLED_STORAGE_KEY));
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
+
+  const fetchAllOrders = async () => {
+    let cursor: string | null = null;
+    const allOrders: any[] = [];
+
+    for (let i = 0; i < 50; i += 1) {
+      const url = cursor
+        ? `/api/orders?pageSize=50&cursor=${encodeURIComponent(cursor)}`
+        : "/api/orders?pageSize=50";
+      const response = await fetch(url, { cache: "no-store" });
+      const payload = await response.json();
+
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || "Failed to load orders");
+      }
+
+      const rows = Array.isArray(payload?.data) ? payload.data : [];
+      allOrders.push(...rows);
+
+      if (!payload?.nextCursor) {
+        break;
+      }
+
+      cursor = String(payload.nextCursor);
+    }
+
+    return allOrders;
+  };
+
+  const hydrateData = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [ordersRows, merchantsResponse] = await Promise.all([
+        fetchAllOrders(),
+        fetch("/api/merchants", { cache: "no-store" }),
+      ]);
+
+      const merchantsPayload = await merchantsResponse.json();
+      if (!merchantsResponse.ok || !merchantsPayload?.success) {
+        throw new Error(merchantsPayload?.message || "Failed to load merchants");
+      }
+
+      const merchantRows = Array.isArray(merchantsPayload?.data) ? merchantsPayload.data : [];
+      const merchantList = merchantRows.map((merchant: any) => ({
+        id: String(merchant.id),
+        name: String(merchant.companyName || merchant.name || merchant.contactName || merchant.id),
+      }));
+      const merchantNameById = new Map(merchantList.map((merchant) => [merchant.id, merchant.name]));
+
+      const nextDriverSettled = loadSettledIds(DRIVER_SETTLED_STORAGE_KEY);
+      const nextMerchantSettled = loadSettledIds(MERCHANT_SETTLED_STORAGE_KEY);
+      setDriverSettledIds(nextDriverSettled);
+      setMerchantSettledIds(nextMerchantSettled);
+      setMerchants(merchantList);
+
+      const mappedOrders: LogisticsOrder[] = ordersRows.map((order: any) => {
+        const id = String(order?.id);
+        const status = String(order?.status || "PENDING") as ShipmentStatus;
+        const codAmount = Number(order?.codAmount || 0);
+        const isDelivered = status === "DELIVERED";
+
+        return {
+          id,
+          trackingId: String(order?.trackingId || id),
+          customer: String(order?.customerName || order?.customer || "-"),
+          address: String(order?.deliveryAddress || order?.address || "-"),
+          status,
+          driverId: order?.driverId ? String(order.driverId) : order?.driver?.id ? String(order.driver.id) : null,
+          driverName: order?.driver?.name ? String(order.driver.name) : order?.driverName ? String(order.driverName) : null,
+          merchantId: String(order?.merchantId || order?.merchant?.id || ""),
+          merchantName: String(
+            order?.merchant?.companyName ||
+            order?.merchant?.name ||
+            merchantNameById.get(String(order?.merchantId || "")) ||
+            "Unknown Merchant"
+          ),
+          amount: Number.isFinite(codAmount) ? codAmount : 0,
+          codCollected: isDelivered ? (Number.isFinite(codAmount) ? codAmount : 0) : 0,
+          createdAt: String(order?.createdAt || new Date().toISOString()),
+          outsourcedDriverCompany: order?.outsourcedDriverCompany || null,
+          driverSettled: nextDriverSettled.has(id),
+          merchantSettled: nextMerchantSettled.has(id),
+        };
+      });
+
+      setOrders(mappedOrders);
+    } catch (loadError: any) {
+      setOrders([]);
+      setMerchants([]);
+      setError(String(loadError?.message || "Failed to load accounting data"));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     setMounted(true);
+    void hydrateData();
 
     const refresh = () => {
-      setOrders(loadOrders());
+      void hydrateData();
       setSettlementHistory(loadHistory());
+      setDriverSettledIds(loadSettledIds(DRIVER_SETTLED_STORAGE_KEY));
+      setMerchantSettledIds(loadSettledIds(MERCHANT_SETTLED_STORAGE_KEY));
     };
 
     window.addEventListener("storage", refresh);
@@ -254,13 +236,7 @@ export default function AccountingPage() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-    console.log("[Accounting] Orders persisted:", orders.length);
-  }, [orders]);
-
-  useEffect(() => {
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(settlementHistory));
-    console.log("[Accounting] Settlement history persisted:", settlementHistory.length);
   }, [settlementHistory]);
 
   const metrics = useMemo(() => {
@@ -309,29 +285,33 @@ export default function AccountingPage() {
   }, [orders]);
 
   const merchantRows = useMemo(() => {
-    const grouped = orders.reduce<Record<string, BalanceRow>>((acc, order) => {
-      const key = order.merchantId || `merchant_name_${order.merchantName}`;
-      if (!acc[key]) {
-        acc[key] = { id: key, name: order.merchantName, cod: 0, pending: 0, settled: 0, orders: 0 };
-      }
-      acc[key].orders += 1;
-      acc[key].cod += order.codCollected;
-
-      if (order.codCollected > 0) {
-        if (order.merchantSettled) {
-          acc[key].settled += order.codCollected;
-        } else {
-          acc[key].pending += order.codCollected;
-        }
-      }
+    const grouped = merchants.reduce<Record<string, BalanceRow>>((acc, merchant) => {
+      acc[merchant.id] = { id: merchant.id, name: merchant.name, cod: 0, pending: 0, settled: 0, orders: 0 };
       return acc;
     }, {});
 
+    orders.forEach((order) => {
+      const key = order.merchantId || `merchant_name_${order.merchantName}`;
+      if (!grouped[key]) {
+        grouped[key] = { id: key, name: order.merchantName, cod: 0, pending: 0, settled: 0, orders: 0 };
+      }
+      grouped[key].orders += 1;
+      grouped[key].cod += order.codCollected;
+
+      if (order.codCollected > 0) {
+        if (order.merchantSettled) {
+          grouped[key].settled += order.codCollected;
+        } else {
+          grouped[key].pending += order.codCollected;
+        }
+      }
+    });
+
     return Object.values(grouped).sort((a, b) => b.pending - a.pending || b.cod - a.cod);
-  }, [orders]);
+  }, [orders, merchants]);
 
   const settleDriver = (driverName: string) => {
-    console.log("[Accounting] Settling driver balance:", driverName);
+    const settledOrderIds: string[] = [];
 
     setOrders((prev) => {
       let amount = 0;
@@ -341,6 +321,7 @@ export default function AccountingPage() {
         if (order.driverName === driverName && order.codCollected > 0 && !order.driverSettled) {
           amount += order.codCollected;
           ordersCount += 1;
+          settledOrderIds.push(order.id);
           return { ...order, driverSettled: true };
         }
         return order;
@@ -363,10 +344,17 @@ export default function AccountingPage() {
 
       return updated;
     });
+
+    if (settledOrderIds.length > 0) {
+      const nextSettledIds = new Set(driverSettledIds);
+      settledOrderIds.forEach((id) => nextSettledIds.add(id));
+      setDriverSettledIds(nextSettledIds);
+      saveSettledIds(DRIVER_SETTLED_STORAGE_KEY, nextSettledIds);
+    }
   };
 
   const settleMerchant = (merchantName: string) => {
-    console.log("[Accounting] Settling merchant balance:", merchantName);
+    const settledOrderIds: string[] = [];
 
     setOrders((prev) => {
       let amount = 0;
@@ -376,6 +364,7 @@ export default function AccountingPage() {
         if (order.merchantName === merchantName && order.codCollected > 0 && !order.merchantSettled) {
           amount += order.codCollected;
           ordersCount += 1;
+          settledOrderIds.push(order.id);
           return { ...order, merchantSettled: true };
         }
         return order;
@@ -398,13 +387,23 @@ export default function AccountingPage() {
 
       return updated;
     });
+
+    if (settledOrderIds.length > 0) {
+      const nextSettledIds = new Set(merchantSettledIds);
+      settledOrderIds.forEach((id) => nextSettledIds.add(id));
+      setMerchantSettledIds(nextSettledIds);
+      saveSettledIds(MERCHANT_SETTLED_STORAGE_KEY, nextSettledIds);
+    }
   };
 
-  const resetDemoData = () => {
-    console.log("[Accounting] Resetting accounting demo data.");
-    setOrders(MOCK_ORDERS);
+  const refreshData = () => {
+    void hydrateData();
     setSettlementHistory([]);
-    setActionMessage("Accounting demo data reset.");
+    setDriverSettledIds(new Set<string>());
+    setMerchantSettledIds(new Set<string>());
+    saveSettledIds(DRIVER_SETTLED_STORAGE_KEY, new Set<string>());
+    saveSettledIds(MERCHANT_SETTLED_STORAGE_KEY, new Set<string>());
+    setActionMessage("Accounting data refreshed.");
   };
 
   if (!mounted) {
@@ -418,10 +417,22 @@ export default function AccountingPage() {
           <h1 className="text-2xl font-bold text-[var(--text)]">{t("accounting.title")}</h1>
           <p className="text-[var(--muted)] mt-1">{t("accounting.subtitle")}</p>
         </div>
-        <Button variant="ghost" size="sm" onClick={resetDemoData}>
-          {t("accounting.resetDemo")}
+        <Button variant="ghost" size="sm" onClick={refreshData}>
+          {t("orders.refresh") || "Refresh"}
         </Button>
       </div>
+
+      {loading && (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-300">
+          Loading accounting data...
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+          {error}
+        </div>
+      )}
 
       {actionMessage && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300">
@@ -469,24 +480,32 @@ export default function AccountingPage() {
                 </tr>
               </thead>
               <tbody>
-                {driverRows.map((row, index) => (
-                  <tr key={`${row.id}-${index}`} className="hover:bg-[var(--hover-overlay)] transition-colors">
-                    <td className="px-4 py-3 font-medium text-[var(--text)]">{row.name}</td>
-                    <td className="px-4 py-3">EGP {row.cod.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-amber-600 font-semibold">EGP {row.pending.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-emerald-600 font-semibold">EGP {row.settled.toLocaleString()}</td>
-                    <td className="px-4 py-3">
-                      <Button
-                        variant="success"
-                        size="sm"
-                        onClick={() => settleDriver(row.name)}
-                        disabled={row.pending === 0}
-                      >
-                        {t("accounting.settle")}
-                      </Button>
+                {driverRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-[var(--muted)]">
+                      {t("accounting.noSettlements")}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  driverRows.map((row, index) => (
+                    <tr key={`${row.id}-${index}`} className="hover:bg-[var(--hover-overlay)] transition-colors">
+                      <td className="px-4 py-3 font-medium text-[var(--text)]">{row.name}</td>
+                      <td className="px-4 py-3">EGP {row.cod.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-amber-600 font-semibold">EGP {row.pending.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-emerald-600 font-semibold">EGP {row.settled.toLocaleString()}</td>
+                      <td className="px-4 py-3">
+                        <Button
+                          variant="success"
+                          size="sm"
+                          onClick={() => settleDriver(row.name)}
+                          disabled={row.pending === 0}
+                        >
+                          {t("accounting.settle")}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -508,24 +527,32 @@ export default function AccountingPage() {
                 </tr>
               </thead>
               <tbody>
-                {merchantRows.map((row, index) => (
-                  <tr key={`${row.id}-${index}`} className="hover:bg-[var(--hover-overlay)] transition-colors">
-                    <td className="px-4 py-3 font-medium text-[var(--text)]">{row.name}</td>
-                    <td className="px-4 py-3">EGP {row.cod.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-amber-600 font-semibold">EGP {row.pending.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-emerald-600 font-semibold">EGP {row.settled.toLocaleString()}</td>
-                    <td className="px-4 py-3">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => settleMerchant(row.name)}
-                        disabled={row.pending === 0}
-                      >
-                        {t("accounting.settle")}
-                      </Button>
+                {merchantRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-[var(--muted)]">
+                      {t("accounting.noSettlements")}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  merchantRows.map((row, index) => (
+                    <tr key={`${row.id}-${index}`} className="hover:bg-[var(--hover-overlay)] transition-colors">
+                      <td className="px-4 py-3 font-medium text-[var(--text)]">{row.name}</td>
+                      <td className="px-4 py-3">EGP {row.cod.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-amber-600 font-semibold">EGP {row.pending.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-emerald-600 font-semibold">EGP {row.settled.toLocaleString()}</td>
+                      <td className="px-4 py-3">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => settleMerchant(row.name)}
+                          disabled={row.pending === 0}
+                        >
+                          {t("accounting.settle")}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

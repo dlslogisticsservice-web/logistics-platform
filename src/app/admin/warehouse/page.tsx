@@ -5,6 +5,8 @@ import { PackageSearch, MapPin, Plus, RotateCw, Activity } from 'lucide-react';
 import { useBranchContext } from '@/components/admin/BranchContext';
 import ExportToolbar from '@/components/admin/ExportToolbar';
 import { Button } from '@/components/ui/Button';
+import IncomingShipmentsPanel from '@/components/warehouse/IncomingShipmentsPanel';
+import WarehouseActivityFeed from '@/components/warehouse/WarehouseActivityFeed';
 
 export default function AdminWarehousePage() {
   const { selectedBranch } = useBranchContext();
@@ -13,6 +15,37 @@ export default function AdminWarehousePage() {
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newWarehouse, setNewWarehouse] = useState({ name: '', location: '' });
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
+  const selectedWarehouse = warehouses.find((warehouse) => warehouse.id === selectedWarehouseId);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !selectedBranch) {
+      return;
+    }
+
+    const storageKey = `warehouse:selected:${selectedBranch}`;
+    const storedWarehouseId = window.localStorage.getItem(storageKey);
+
+    if (storedWarehouseId && warehouses.some((warehouse) => warehouse.id === storedWarehouseId)) {
+      if (storedWarehouseId !== selectedWarehouseId) {
+        setSelectedWarehouseId(storedWarehouseId);
+      }
+      return;
+    }
+
+    if (warehouses.length > 0) {
+      const fallbackWarehouseId = warehouses[0].id;
+      if (fallbackWarehouseId !== selectedWarehouseId) {
+        setSelectedWarehouseId(fallbackWarehouseId);
+      }
+      window.localStorage.setItem(storageKey, fallbackWarehouseId);
+      return;
+    }
+
+    if (selectedWarehouseId) {
+      setSelectedWarehouseId('');
+    }
+  }, [warehouses, selectedBranch, selectedWarehouseId]);
 
   useEffect(() => {
     const fetchWarehouses = async () => {
@@ -81,27 +114,69 @@ export default function AdminWarehousePage() {
              No warehouses established in this region yet.
           </div>
         ) : (
-          warehouses.map(warehouse => (
-            <div key={warehouse.id} className="bg-[var(--card)] rounded-2xl p-6 shadow-xl shadow-black/20 border border-[var(--border)] flex flex-col gap-4">
-               <div className="flex justify-between items-start">
-                 <div className="flex items-center gap-3">
-                   <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center font-bold text-xl uppercase">
-                     <Activity size={24} />
-                   </div>
-                   <div>
-                     <h3 className="font-bold text-lg text-[var(--text)] leading-tight">{warehouse.name}</h3>
-                     <p className="text-[var(--muted)] text-sm flex items-center gap-1 mt-0.5"><MapPin size={12}/> {warehouse.location || 'No Location'}</p>
-                   </div>
-                 </div>
-               </div>
+          warehouses.map((warehouse) => (
+            <button
+              key={warehouse.id}
+              type="button"
+              onClick={() => {
+                setSelectedWarehouseId(warehouse.id);
+                if (selectedBranch) {
+                  window.localStorage.setItem(`warehouse:selected:${selectedBranch}`, warehouse.id);
+                }
+              }}
+              className={`text-left bg-[var(--card)] rounded-2xl p-6 shadow-xl shadow-black/20 border border-[var(--border)] flex flex-col gap-4 transition-all hover:shadow-lg ${selectedWarehouseId === warehouse.id ? 'ring-2 ring-indigo-500' : ''}`}
+            >
+              <div className="flex justify-between items-start">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center font-bold text-xl uppercase">
+                    <Activity size={24} />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-lg text-[var(--text)] leading-tight">{warehouse.name}</h3>
+                    <p className="text-[var(--muted)] text-sm flex items-center gap-1 mt-0.5"><MapPin size={12}/> {warehouse.location || 'No Location'}</p>
+                  </div>
+                </div>
+              </div>
 
-               <div className="mt-2 text-sm text-[var(--muted)]">
-                  <p className="font-bold">Total Inventory Items: {warehouse.inventory?.length || 0}</p>
-               </div>
-            </div>
+              <div className="mt-2 text-sm text-[var(--muted)]">
+                <p className="font-bold">Total Inventory Items: {warehouse.inventory?.length || 0}</p>
+              </div>
+            </button>
           ))
         )}
       </div>
+
+      {selectedWarehouse && (
+        <section className="space-y-6 bg-[var(--card)] rounded-3xl border border-[var(--border)] p-6 md:p-8 shadow-2xl shadow-black/10">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold text-[var(--text)]">Warehouse Operations</h2>
+              <p className="text-sm text-[var(--muted)] mt-1">{selectedWarehouse.name}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <IncomingShipmentsPanel
+              warehouseId={selectedWarehouse.id}
+              warehouseName={selectedWarehouse.name}
+              branchId={selectedBranch}
+              onRefresh={async () => {
+                const res = await fetch(`/api/admin/warehouse?branchId=${selectedBranch}`);
+                const data = await res.json();
+                if (data.success) {
+                  setWarehouses(data.data);
+                }
+              }}
+            />
+            <WarehouseActivityFeed
+              warehouseId={selectedWarehouse.id}
+              warehouseName={selectedWarehouse.name}
+              limit={15}
+              refreshInterval={30000}
+            />
+          </div>
+        </section>
+      )}
 
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">

@@ -269,6 +269,7 @@ export default function DriverApp() {
           </div>
         </div>
         <div style={{display:"flex",gap:8}}>
+          <a href="/driver/performance" style={{background:G.card2,border:`1px solid ${G.border}`,borderRadius:20,padding:"6px 12px",color:G.muted,cursor:"pointer",fontSize:12,textDecoration:"none",display:"inline-flex",alignItems:"center"}}>إحصائياتي</a>
           <button onClick={()=>setOnboarding(true)} style={{background:G.card2,border:`1px solid ${G.border}`,borderRadius:20,padding:"6px 12px",color:G.muted,cursor:"pointer",fontSize:12}}>❓</button>
           <button onClick={()=>{const n=!dark;setDark(n);localStorage.setItem("dls_theme",n?"dark":"light");}} style={{background:G.card2,border:`1px solid ${G.border}`,borderRadius:20,padding:"6px 12px",color:G.muted,cursor:"pointer",fontSize:14}}>
             {dark?"☀️":"🌙"}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useOrg } from '@/context/OrgContext';
 import { useTranslation } from '@/components/I18nContext';
 import { Plus, Trash2, X } from 'lucide-react';
@@ -14,46 +14,13 @@ interface Merchant {
 }
 
 export default function MerchantsPage() {
-  const { selectedOrg } = useOrg();
+  const { selectedOrg, organizations, currentOrgData, organizationStatusMessage } = useOrg();
   const { t } = useTranslation();
 
-  const [merchants, setMerchants] = useState<Merchant[]>([
-    {
-      id: '1',
-      name: 'Ahmed Trading Co.',
-      phone: '+20 109 000 1123',
-      address: '123 Main Street, Cairo',
-      org: 'Company A'
-    },
-    {
-      id: '2',
-      name: 'Sara Commerce Ltd',
-      phone: '+20 102 222 3344',
-      address: '456 Market Plaza, Giza',
-      org: 'Company B'
-    },
-    {
-      id: '3',
-      name: 'Omar Retail Store',
-      phone: '+20 101 555 6677',
-      address: '789 Shopping Center, Alexandria',
-      org: 'Company A'
-    },
-    {
-      id: '4',
-      name: 'Noor Wholesale Hub',
-      phone: '+20 111 888 9999',
-      address: '321 Business District, Cairo',
-      org: 'Company B'
-    },
-    {
-      id: '5',
-      name: 'Youssef Supply Chain',
-      phone: '+20 105 444 5566',
-      address: '654 Industrial Zone, Helwan',
-      org: 'Company A'
-    }
-  ]);
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -63,29 +30,70 @@ export default function MerchantsPage() {
   });
   const [error, setError] = useState('');
 
-  // Filter merchants by selected organization
+  const orgNameById = useMemo(() => {
+    return new Map(organizations.map((org) => [org.id, org.name]));
+  }, [organizations]);
+
+  const mergedOrgOptions = useMemo(() => {
+    const base = organizations.map((org) => ({ id: org.id, name: org.name }));
+    if (base.some((org) => org.name === selectedOrg)) {
+      return base;
+    }
+    return [{ id: currentOrgData.id, name: selectedOrg }, ...base];
+  }, [organizations, selectedOrg, currentOrgData.id]);
+
+  const mapMerchants = (rows: any[]): Merchant[] => {
+    return rows.map((row) => ({
+      id: String(row.id),
+      name: String(row.companyName || row.name || '-'),
+      phone: String(row.phone || '-'),
+      address: String(row.address || '-'),
+      // Prefer explicit ownership from API rows; fallback to current tenant organization.
+      org: String(
+        row.organization?.name ||
+        orgNameById.get(String(row.organizationId || '')) ||
+        currentOrgData.name ||
+        selectedOrg
+      ),
+    }));
+  };
+
+  const loadMerchants = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await fetch('/api/merchants', { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !payload?.success) {
+        setError(payload?.message || 'Failed to load merchants');
+        setMerchants([]);
+        return;
+      }
+      setMerchants(mapMerchants(Array.isArray(payload.data) ? payload.data : []));
+    } catch (loadError) {
+      console.error('Failed to fetch merchants:', loadError);
+      setError('Failed to load merchants');
+      setMerchants([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadMerchants();
+  }, [selectedOrg, organizations]);
+
+  // API is already tenant-scoped; avoid secondary client filtering that can hide valid scoped data.
   const filteredMerchants = useMemo(() => {
-    return merchants.filter(m => m.org === selectedOrg);
-  }, [merchants, selectedOrg]);
+    return merchants;
+  }, [merchants]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const createNextMerchantId = (existingMerchants: Merchant[]) => {
-    let cursor = existingMerchants.length + 1;
-    let candidate = `mer_local_${cursor}`;
-
-    while (existingMerchants.some((merchant) => merchant.id === candidate)) {
-      cursor += 1;
-      candidate = `mer_local_${cursor}`;
-    }
-
-    return candidate;
-  };
-
-  const handleAddMerchant = (e: React.FormEvent) => {
+  const handleAddMerchant = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -95,24 +103,58 @@ export default function MerchantsPage() {
       return;
     }
 
-    // Add new merchant
-    setMerchants((prev) => [
-      ...prev,
-      {
-        id: createNextMerchantId(prev),
-        name: formData.name,
-        phone: formData.phone,
-        address: formData.address,
-        org: selectedOrg,
-      },
-    ]);
-    setFormData({ name: '', phone: '', address: '' });
-    setIsModalOpen(false);
+    setSubmitting(true);
+    try {
+      const response = await fetch('/api/merchants', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          companyName: formData.name.trim(),
+          contactName: formData.name.trim(),
+          phone: formData.phone.trim(),
+          address: formData.address.trim(),
+        }),
+      });
+
+      const payload = await response.json();
+      if (!response.ok || !payload?.success) {
+        setError(payload?.message || 'Failed to create merchant');
+        return;
+      }
+
+      await loadMerchants();
+      setFormData({ name: '', phone: '', address: '' });
+      setIsModalOpen(false);
+    } catch (submitError) {
+      console.error('Failed to create merchant:', submitError);
+      setError('Failed to create merchant');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleDeleteMerchant = (id: string) => {
+  const handleDeleteMerchant = async (id: string) => {
     if (confirm(t('confirmDelete') || 'Are you sure?')) {
-      setMerchants(merchants.filter(m => m.id !== id));
+      setDeletingId(id);
+      setError('');
+      try {
+        const response = await fetch(`/api/merchants/${id}`, {
+          method: 'DELETE',
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload?.success) {
+          setError(payload?.message || 'Failed to delete merchant');
+          return;
+        }
+        await loadMerchants();
+      } catch (deleteError) {
+        console.error('Failed to delete merchant:', deleteError);
+        setError('Failed to delete merchant');
+      } finally {
+        setDeletingId(null);
+      }
     }
   };
 
@@ -143,6 +185,16 @@ export default function MerchantsPage() {
 
       {/* Merchants Table */}
       <div className="bg-[var(--card)] rounded-lg shadow-md border border-[var(--border)] overflow-hidden">
+        {organizationStatusMessage && (
+          <div className="mx-4 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+            {organizationStatusMessage}
+          </div>
+        )}
+        {error && (
+          <div className="mx-4 mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+            {error}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-[var(--bg)] border-b border-[var(--border)]">
@@ -165,7 +217,13 @@ export default function MerchantsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {filteredMerchants.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-[var(--muted)]">
+                    Loading merchants...
+                  </td>
+                </tr>
+              ) : filteredMerchants.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-[var(--muted)]">
                     {t('noMerchantsFound') || 'No merchants found'}
@@ -191,6 +249,7 @@ export default function MerchantsPage() {
                     <td className="px-6 py-4 text-center">
                       <button
                         onClick={() => handleDeleteMerchant(merchant.id)}
+                        disabled={deletingId === merchant.id}
                         className="inline-flex items-center gap-1 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-medium transition-colors"
                         title={t('delete') || 'Delete'}
                       >
@@ -273,8 +332,22 @@ export default function MerchantsPage() {
               </div>
 
               <div className="bg-[var(--input-bg-alt)] p-3 rounded-lg">
-                <p className="text-xs text-[var(--muted)]">
-                  <span className="font-medium">{t('organization') || 'Organization'}:</span> {selectedOrg}
+                <label className="block text-xs font-medium text-[var(--muted)] mb-2">
+                  {t('organization') || 'Organization'}
+                </label>
+                <select
+                  value={selectedOrg}
+                  disabled
+                  className="w-full px-3 py-2 border border-[var(--border)] rounded-lg bg-[var(--card)] text-[var(--text)] text-sm"
+                >
+                  {mergedOrgOptions.map((org) => (
+                    <option key={org.id} value={org.name}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-2 text-xs text-[var(--muted)]">
+                  Merchant creation is scoped to your active organization context.
                 </p>
               </div>
 
@@ -289,9 +362,10 @@ export default function MerchantsPage() {
                 </button>
                 <button
                   type="submit"
+                  disabled={submitting}
                   className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors"
                 >
-                  {t('save') || 'Save'}
+                  {submitting ? 'Saving...' : (t('save') || 'Save')}
                 </button>
               </div>
             </form>

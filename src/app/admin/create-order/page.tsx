@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 type MerchantRow = {
   id: string;
   companyName?: string;
+  name?: string;
   contactName?: string;
 };
 
@@ -41,7 +42,8 @@ export default function AdminCreateOrderPage() {
     const loadMerchants = async () => {
       try {
         setLoadingMerchant(true);
-        const response = await fetch('/api/admin/merchants', { cache: 'no-store' });
+        // Use the same tenant-scoped merchant source used by Merchant Management.
+        const response = await fetch('/api/merchants', { cache: 'no-store' });
         const payload = await response.json();
 
         if (!response.ok || !payload?.success) {
@@ -55,7 +57,12 @@ export default function AdminCreateOrderPage() {
         }
 
         setMerchants(merchants);
-        setMerchantId(merchants[0]?.id || '');
+        setMerchantId((prev) => {
+          if (prev && merchants.some((merchant) => merchant.id === prev)) {
+            return prev;
+          }
+          return merchants[0]?.id || '';
+        });
       } catch (fetchError) {
         if (!mounted) {
           return;
@@ -288,11 +295,17 @@ export default function AdminCreateOrderPage() {
                   className="w-full rounded-lg border border-slate-300 bg-[var(--card)] px-3 py-2.5 text-sm outline-none ring-cyan-400 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950"
                   required
                 >
-                  {merchants.map((merchant) => (
-                    <option key={merchant.id} value={merchant.id}>
-                      {merchant.companyName || merchant.contactName || merchant.id}
+                  {merchants.length === 0 ? (
+                    <option value="" disabled>
+                      No merchants available
                     </option>
-                  ))}
+                  ) : (
+                    merchants.map((merchant) => (
+                      <option key={merchant.id} value={merchant.id}>
+                        {merchant.companyName || merchant.name || merchant.contactName || merchant.id}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
 

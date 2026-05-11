@@ -1,16 +1,20 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getTenantContext } from '@/lib/tenant/context';
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || searchParams.get('branch_id') || 'global';
-    const organizationId = request.headers.get('x-organization-id');
+    const tenantContext = await getTenantContext(request);
+    const organizationId = tenantContext.organizationId;
+
+    if (!organizationId) {
+      return NextResponse.json({ success: false, message: 'Organization context not found' }, { status: 401 });
+    }
 
     const whereClause: any = {};
-    if (organizationId) {
-      whereClause.organizationId = organizationId;
-    }
+    whereClause.organizationId = organizationId;
 
     if (branchId !== 'global') {
       whereClause.branchId = branchId;
@@ -34,8 +38,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const organizationId = request.headers.get('x-organization-id');
+    const tenantContext = await getTenantContext(request);
+    const organizationId = tenantContext.organizationId;
     const { name, location, branchId } = await request.json();
+
+    if (!organizationId) {
+      return NextResponse.json({ success: false, message: 'Organization context not found' }, { status: 401 });
+    }
     
     if (!name) return NextResponse.json({ success: false, message: "Warehouse name is required" }, { status: 400 });
 
@@ -44,7 +53,7 @@ export async function POST(request: Request) {
         name,
         location,
         branchId: branchId === 'global' ? null : branchId,
-        organizationId: organizationId
+        organizationId
       }
     });
 

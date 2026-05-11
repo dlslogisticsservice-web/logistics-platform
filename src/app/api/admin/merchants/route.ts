@@ -29,12 +29,41 @@ export async function POST(request: Request) {
 
     const data = await request.json();
     const { companyName, contactName, phone, email, address, country, shippingStatus, shippingApiKeyEnabled } = data;
+    const normalizedCompanyName = String(companyName || '').trim();
+    if (!normalizedCompanyName) {
+      return NextResponse.json({ success: false, message: 'Company name is required' }, { status: 400 });
+    }
+
+    const sameOrgExisting = await prisma.merchant.findFirst({
+      where: {
+        organizationId,
+        OR: [
+          { companyName: normalizedCompanyName },
+          { name: normalizedCompanyName },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (sameOrgExisting) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'MERCHANT_ALREADY_EXISTS',
+          message: 'A merchant with this name already exists in your organization.',
+        },
+        { status: 409 }
+      );
+    }
+
     const resolvedShippingStatus = shippingStatus || 'PENDING';
 
     const result = await prisma.$transaction(async (tx) => {
       const merchant = await tx.merchant.create({
         data: {
-          companyName,
+          companyName: normalizedCompanyName,
+          // Keep schema-required unique field aligned with companyName.
+          name: normalizedCompanyName,
           contactName,
           phone,
           email,
@@ -65,6 +94,25 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, data: result });
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    const code = String(err?.code || '');
+    const target = Array.isArray(err?.meta?.target)
+      ? err.meta.target.map((item: unknown) => String(item)).join(',')
+      : String(err?.meta?.target || '');
+
+    if (code === 'P2002') {
+      const isNameCollision = target.includes('name') || target.includes('companyName');
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'MERCHANT_ALREADY_EXISTS',
+          message: isNameCollision
+            ? 'A merchant with this name already exists. Please use a different name.'
+            : 'A merchant with these details already exists.',
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({ success: false, message: 'Failed to create merchant' }, { status: 500 });
   }
 }

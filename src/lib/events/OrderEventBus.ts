@@ -6,14 +6,22 @@
  *
  * Registered hooks:
  *   PICKED_UP    → auto-assign an available driver from the order's branch
- *   IN_WAREHOUSE → mark order warehouseStatus = "RECEIVED"
+ *   IN_WAREHOUSE → mark order warehouseStatus = "RECEIVED_AT_WAREHOUSE"
+ *   SORTED       → mark order warehouseStatus = "SORTING"
+ *   OUT_FOR_DELIVERY → mark order warehouseStatus = "READY_FOR_DISPATCH"
+ *   RETURNED     → mark order warehouseStatus = "RETURNED_TO_WAREHOUSE"
  *   DELIVERED    → release driver + trigger finance (COD + commission)
  *   FAILED       → release driver
- *   RETURNED     → release driver
  */
 
 import prisma from "@/lib/prisma";
 import { applyShippingDeliveryFinance } from "@/lib/shipping/finance";
+import { appendShipmentLog } from "@/lib/shipping/workflow";
+import {
+  getWarehouseStatusLabel,
+  normalizeWarehouseStatus,
+  type WarehouseLifecycleStatus,
+} from "@/lib/warehouse/lifecycle";
 import type { ShipmentStatus } from "@/lib/shipping/workflow";
 
 export interface ShipmentEvent {
@@ -56,21 +64,21 @@ async function handlePickedUp({ orderId }: ShipmentEvent): Promise<void> {
 async function handleInWarehouse({ orderId }: ShipmentEvent): Promise<void> {
   await (prisma.order as any).update({
     where: { id: orderId },
-    data: { warehouseStatus: "IN_WAREHOUSE" },
+    data: { warehouseStatus: "RECEIVED_AT_WAREHOUSE" },
   });
 }
 
 async function handleSorted({ orderId }: ShipmentEvent): Promise<void> {
   await (prisma.order as any).update({
     where: { id: orderId },
-    data: { warehouseStatus: "IN_WAREHOUSE" },
+    data: { warehouseStatus: "SORTING" },
   });
 }
 
 async function handleOutForDelivery({ orderId }: ShipmentEvent): Promise<void> {
   await (prisma.order as any).update({
     where: { id: orderId },
-    data: { warehouseStatus: "DISPATCHED" },
+    data: { warehouseStatus: "READY_FOR_DISPATCH" },
   });
 }
 
@@ -109,7 +117,7 @@ async function handleReturned({ orderId }: ShipmentEvent): Promise<void> {
   await (prisma.order as any)
     .update({
       where: { id: orderId },
-      data: { warehouseStatus: "IN_WAREHOUSE" },
+      data: { warehouseStatus: "RETURNED_TO_WAREHOUSE" },
     })
     .catch(() => {});
 }
@@ -160,5 +168,64 @@ export function dispatchShipmentEvent(event: ShipmentEvent): void {
       `[OrderEventBus] handler failed — status=${event.toStatus} orderId=${event.orderId}:`,
       err
     );
+  });
+}
+
+export type WarehouseLifecycleAction =
+  | 'ASSIGN'
+  | 'RECEIVE'
+  | 'SORT'
+  | 'READY_FOR_DISPATCH'
+  | 'RETURN_TO_WAREHOUSE';
+
+export async function recordWarehouseLifecycle(params: {
+  orderId: string;
+  action: WarehouseLifecycleAction;
+  warehouseId?: string | null;
+  warehouseName?: string | null;
+  previousStatus?: string | null;
+  nextStatus?: string | null;
+  note?: string | null;
+  organizationId?: string | null;
+  tenantId?: string | null;
+  actorId?: string | null;
+  actorType?: string | null;
+  updatedBy?: string;
+  db?: any;
+}): Promise<void> {
+  const nextStatus: WarehouseLifecycleStatus = normalizeWarehouseStatus(
+    params.nextStatus ||
+      (params.action === 'ASSIGN'
+        ? 'PENDING_RECEIPT'
+        : params.action === 'RECEIVE'
+          ? 'RECEIVED_AT_WAREHOUSE'
+          : params.action === 'SORT'
+            ? 'SORTING'
+            : params.action === 'READY_FOR_DISPATCH'
+              ? 'READY_FOR_DISPATCH'
+              : 'RETURNED_TO_WAREHOUSE')
+  );
+
+  const note =
+    params.note ||
+    `Warehouse ${params.action.toLowerCase().replace(/_/g, ' ')}${params.warehouseName ? `: ${params.warehouseName}` : ''} (${getWarehouseStatusLabel(nextStatus)})`;
+
+  await appendShipmentLog({
+    orderId: params.orderId,
+    status: nextStatus,
+    updatedBy: params.updatedBy || 'WAREHOUSE',
+    note,
+    fromStatus: params.previousStatus ?? null,
+    actorId: params.actorId ?? null,
+    actorType: params.actorType ?? null,
+    metadata: {
+      action: params.action,
+      warehouseId: params.warehouseId ?? null,
+      warehouseName: params.warehouseName ?? null,
+      warehouseStatus: nextStatus,
+    },
+    organizationId: params.organizationId ?? null,
+    tenantId: params.tenantId ?? null,
+    db: params.db,
   });
 }

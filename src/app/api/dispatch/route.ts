@@ -27,6 +27,12 @@ const SMART_WEIGHTS = {
   RANDOM: 0.1,
 } as const;
 
+function isTransactionTimeoutError(error: any) {
+  const code = String(error?.code || '');
+  const message = String(error?.message || '').toLowerCase();
+  return code === 'P2028' || (message.includes('transaction') && message.includes('timed out'));
+}
+
 function haversineKm(from: { lat: number; lng: number }, to: { lat: number; lng: number }): number {
   const r = 6371;
   const dLat = ((to.lat - from.lat) * Math.PI) / 180;
@@ -520,7 +526,19 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ assignments });
   } catch (error) {
-    console.error("[Dispatch] Dispatch API error:", error);
-    return NextResponse.json({ assignments: [] }, { status: 200 });
+    console.error("[Dispatch] Dispatch API error", {
+      timeout: isTransactionTimeoutError(error),
+      code: String((error as any)?.code || ''),
+      message: String((error as any)?.message || 'Unknown error'),
+    });
+    return NextResponse.json(
+      {
+        success: false,
+        assignments: [],
+        message: "Dispatch failed",
+        timeout: isTransactionTimeoutError(error),
+      },
+      { status: 500 }
+    );
   }
 }

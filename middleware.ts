@@ -30,7 +30,7 @@ function getDevFallbackOrganizationId(): string | null {
   if (process.env.NODE_ENV === 'production') return null;
   return parseString(process.env.DEV_FALLBACK_ORG_ID)
     ?? parseString(process.env.DEFAULT_ORGANIZATION_ID)
-    ?? 'default-org-id';
+    ?? null;
 }
 
 function getDevFallbackTenantId(): string | null {

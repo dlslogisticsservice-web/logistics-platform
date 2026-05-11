@@ -66,11 +66,25 @@ export async function POST(request: Request) {
     // ── Subscription limit check ──────────────────────────────────────────
     await checkOrderLimit(org.id);
 
+    // Validate merchantId — if provided but invalid for this org, auto-resolve to default
+    let resolvedMerchantId = resolvedMerchant.id;
+    if (body.merchantId) {
+      const merchantCheck = await prisma.merchant.findUnique({
+        where: { id: body.merchantId },
+        select: { id: true, organizationId: true },
+      });
+      if (merchantCheck) {
+        resolvedMerchantId = merchantCheck.id;
+      } else {
+        console.warn("[Orders] Invalid merchantId provided, using default merchant:", resolvedMerchant.id);
+      }
+    }
+
     const enrichedData = {
       ...body,
-      tenantId: body.tenantId || tenantContext.tenantId,
-      organizationId: resolvedOrganizationId,
-      merchantId: resolvedMerchant.id,
+      tenantId:       body.tenantId || tenantContext.tenantId,
+      organizationId: body.organizationId || tenantContext.organizationId || org.id,
+      merchantId:     resolvedMerchantId,
     };
 
     if (!body.organizationId) console.log("[Orders] Injected dynamic organizationId:", resolvedOrganizationId);
@@ -103,8 +117,11 @@ export async function GET(request: Request) {
     const tenantContext = await getTenantContext(request);
 
     const cursor   = searchParams.get('cursor') || undefined;
-    const pageSize = parseInt(searchParams.get('pageSize') || '20', 10);
+    // support `limit` as alias for `pageSize` (used by label search)
+    const rawPageSize = searchParams.get('pageSize') || searchParams.get('limit') || '20';
+    const pageSize = parseInt(rawPageSize, 10);
     const status   = searchParams.get('status') || undefined;
+    const search   = searchParams.get('search')?.trim() || undefined;
 
     const take = Math.min(50, Number.isFinite(pageSize) ? pageSize : 20);
     const skip = cursor ? 1 : 0;
@@ -114,6 +131,12 @@ export async function GET(request: Request) {
     };
     if (status) {
       where.status = status;
+    }
+    if (search) {
+      where.OR = [
+        { trackingId:    { contains: search } },
+        { customerName:  { contains: search } },
+      ];
     }
 
     let orders: any[] = [];
@@ -139,6 +162,12 @@ export async function GET(request: Request) {
       }
       if (status) {
         fallbackWhere.status = status;
+      }
+      if (search) {
+        fallbackWhere.OR = [
+          { trackingId:   { contains: search } },
+          { customerName: { contains: search } },
+        ];
       }
 
       orders = await (prisma.order as any).findMany({

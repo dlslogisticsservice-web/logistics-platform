@@ -14,7 +14,17 @@ export const handleOrderCreated = async (event: ShipmentEvent) => {
       data: {
         orderId,
         status: 'CREATED',
+        fromStatus: null,
+        note: 'Order created successfully. Triggering auto-assignment...',
+        actorId: null,
+        actorType: 'SYSTEM',
+        source: 'SYSTEM',
+        metadata: null,
+        organizationId: null,
+        tenantId: null,
+        createdAt: new Date(),
         description: 'Order created successfully. Triggering auto-assignment...',
+        timestamp: new Date(),
       },
     });
 
@@ -57,5 +67,6 @@ export const handleOrderCreated = async (event: ShipmentEvent) => {
 
   } catch (error) {
     console.error(`[Handler: ORDER_CREATED] Failed to process order ${orderId}:`, error);
+    throw error;
   }
 };

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
 
 export async function GET(request: Request) {
   try {
@@ -7,8 +8,10 @@ export async function GET(request: Request) {
     const days = parseInt(searchParams.get('days') || '30');
     const since = new Date();
     since.setDate(since.getDate() - days);
+    const tenantContext = await getTenantContext(request);
 
     const drivers = await (prisma.driver as any).findMany({
+      where: tenantScopeWhere(tenantContext),
       select: {
         id: true, name: true, phone: true,
         status: true, vehicleType: true,

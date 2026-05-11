@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 
 type SettlementResponse = {
@@ -18,6 +18,7 @@ type SettlementCardProps = {
   buttonLabel: string;
   endpoint: string;
   fieldName: 'merchantId' | 'driverId';
+  merchantOptions?: Array<{ id: string; name: string }>;
 };
 
 function formatMajorUnits(amountMinor: number) {
@@ -26,9 +27,25 @@ function formatMajorUnits(amountMinor: number) {
 
 function SettlementCard(props: SettlementCardProps) {
   const [entityId, setEntityId] = useState('');
+  const [selectedMerchantId, setSelectedMerchantId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<SettlementResponse | null>(null);
+
+  const hasMerchantPicker =
+    props.fieldName === 'merchantId' &&
+    Array.isArray(props.merchantOptions) &&
+    props.merchantOptions.length > 0;
+
+  useEffect(() => {
+    if (props.fieldName !== 'merchantId') {
+      return;
+    }
+    if (!selectedMerchantId) {
+      return;
+    }
+    setEntityId(selectedMerchantId);
+  }, [props.fieldName, selectedMerchantId]);
 
   const handleSubmit = async () => {
     const trimmedId = entityId.trim();
@@ -63,6 +80,7 @@ function SettlementCard(props: SettlementCardProps) {
 
       setResult(payload);
       setEntityId('');
+      setSelectedMerchantId('');
     } catch (submitError) {
       console.error('Settlement request failed:', submitError);
       setError('Unexpected error while processing settlement.');
@@ -79,6 +97,26 @@ function SettlementCard(props: SettlementCardProps) {
       </div>
 
       <div className="mt-5 space-y-4">
+        {hasMerchantPicker ? (
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+              Merchant
+            </label>
+            <select
+              value={selectedMerchantId}
+              onChange={(event) => setSelectedMerchantId(event.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-[var(--card)] px-4 py-3 text-sm text-slate-900 outline-none transition-colors focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              <option value="">Select merchant</option>
+              {props.merchantOptions!.map((merchant) => (
+                <option key={merchant.id} value={merchant.id}>
+                  {merchant.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
         <div className="space-y-2">
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
             {props.inputLabel}
@@ -120,6 +158,37 @@ function SettlementCard(props: SettlementCardProps) {
 }
 
 export default function SettlementsPage() {
+  const [merchantOptions, setMerchantOptions] = useState<Array<{ id: string; name: string }>>([]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadMerchants = async () => {
+      try {
+        const response = await fetch('/api/merchants', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!active || !response.ok || !payload?.success) {
+          return;
+        }
+        const rows = Array.isArray(payload.data) ? payload.data : [];
+        setMerchantOptions(
+          rows.map((merchant: any) => ({
+            id: String(merchant.id),
+            name: String(merchant.companyName || merchant.name || merchant.contactName || merchant.id),
+          }))
+        );
+      } catch {
+        // Keep existing ID-only flow as fallback when merchant API is unavailable.
+      }
+    };
+
+    void loadMerchants();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
       <div>
@@ -138,6 +207,7 @@ export default function SettlementsPage() {
           buttonLabel="Settle Merchant"
           endpoint="/api/admin/settlements/merchant"
           fieldName="merchantId"
+          merchantOptions={merchantOptions}
         />
 
         <SettlementCard

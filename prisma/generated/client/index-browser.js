@@ -152,6 +152,7 @@ exports.Prisma.OrderScalarFieldEnum = {
   lng: 'lng',
   driverId: 'driverId',
   branchId: 'branchId',
+  warehouseId: 'warehouseId',
   warehouseStatus: 'warehouseStatus',
   paymentMethod: 'paymentMethod',
   collectedAt: 'collectedAt',

@@ -18,6 +18,20 @@ export {
   isShippingTransitionStatus,
 };
 
+const warnedWorkflowKeys = new Set<string>();
+
+function isTransactionTimeoutError(error: any) {
+  const code = String(error?.code || '');
+  const message = String(error?.message || '').toLowerCase();
+  return code === 'P2028' || message.includes('transaction') && message.includes('timed out');
+}
+
+function warnWorkflowOnce(key: string, message: string, details: Record<string, unknown>) {
+  if (warnedWorkflowKeys.has(key)) return;
+  warnedWorkflowKeys.add(key);
+  console.warn(message, details);
+}
+
 export type ShipmentStatus = keyof typeof SHIPMENT_STATUS_TRANSITIONS;
 
 async function appendOrderStatusHistoryOnce(params: {
@@ -83,60 +97,73 @@ export async function updateOrderStatus(params: {
 
   let capturedFromStatus = "CREATED";
 
-  const updatedOrder = await prisma.$transaction(async (tx) => {
-    const existingOrder = await tx.order.findUnique({
-      where: { id: params.orderId },
-      select: {
-        id: true,
-        status: true,
-        driverId: true,
-      },
-    });
+  let updatedOrder: any;
+  try {
+    updatedOrder = await prisma.$transaction(async (tx) => {
+      const existingOrder = await tx.order.findUnique({
+        where: { id: params.orderId },
+        select: {
+          id: true,
+          status: true,
+          driverId: true,
+        },
+      });
 
-    if (!existingOrder) {
-      throw new Error("Order not found.");
-    }
-
-    const currentStatus = String(existingOrder.status || "CREATED");
-    capturedFromStatus = currentStatus;
-
-    if (!canTransitionStatus(currentStatus as ShipmentStatus, statusStr as ShipmentStatus)) {
-      throw new Error(`Invalid status transition: ${currentStatus} -> ${statusStr}`);
-    }
-
-    const updatedOrder = await tx.order.update({
-      where: { id: existingOrder.id },
-      data: {
-        status: statusStr,
-      },
-    });
-
-    const timelineNote = params.note || `Order moved to ${statusStr}`;
-    const now = new Date();
-
-    if ((statusStr === 'DELIVERED' || statusStr === 'FAILED') && existingOrder.driverId) {
-      try {
-        await tx.driver.update({
-          where: { id: existingOrder.driverId },
-          data: { status: 'AVAILABLE' },
-        });
-      } catch {
-        // Keep shipment transition non-blocking if driver row is missing.
+      if (!existingOrder) {
+        throw new Error("Order not found.");
       }
-    }
 
-    await createOrderStatusHistory({
-      db: tx,
-      orderId: existingOrder.id,
-      status: statusStr,
-      createdAt: now,
+      const currentStatus = String(existingOrder.status || "CREATED");
+      capturedFromStatus = currentStatus;
+
+      if (!canTransitionStatus(currentStatus as ShipmentStatus, statusStr as ShipmentStatus)) {
+        throw new Error(`Invalid status transition: ${currentStatus} -> ${statusStr}`);
+      }
+
+      const updatedOrder = await tx.order.update({
+        where: { id: existingOrder.id },
+        data: {
+          status: statusStr,
+        },
+      });
+
+      const now = new Date();
+
+      if ((statusStr === 'DELIVERED' || statusStr === 'FAILED') && existingOrder.driverId) {
+        try {
+          await tx.driver.update({
+            where: { id: existingOrder.driverId },
+            data: { status: 'AVAILABLE' },
+          });
+        } catch {
+          // Keep shipment transition non-blocking if driver row is missing.
+        }
+      }
+
+      await createOrderStatusHistory({
+        db: tx,
+        orderId: existingOrder.id,
+        status: statusStr,
+        createdAt: now,
+      });
+
+      // Create timeline entry with full audit context
+      // Note: createTimelineEntry uses prisma directly, so we can't use tx here
+      // Timeline write happens after transaction commits (fire-and-forget, non-blocking)
+      // The try-catch below ensures if timeline fails, order status update is not rolled back
+      return updatedOrder;
     });
-
-    // Create timeline entry with full audit context
-    // Note: createTimelineEntry uses prisma directly, so we can't use tx here
-    // Timeline write happens after transaction commits (fire-and-forget, non-blocking)
-    // The try-catch below ensures if timeline fails, order status update is not rolled back
-  });
+  } catch (error: any) {
+    console.error('[OrderStatus] Transaction failed', {
+      orderId: params.orderId,
+      toStatus: statusStr,
+      fromStatus: capturedFromStatus,
+      timeout: isTransactionTimeoutError(error),
+      code: String(error?.code || ''),
+      message: String(error?.message || 'Unknown error'),
+    });
+    throw error;
+  }
 
   // Write timeline entry AFTER transaction succeeds (non-blocking)
   // This ensures timeline is up-to-date with latest order state
@@ -160,11 +187,20 @@ export async function updateOrderStatus(params: {
 
   // Dispatch side-effect hooks after the transaction is committed.
   // Fire-and-forget — failures are logged and never propagate to the caller.
-  dispatchShipmentEvent({
-    orderId: params.orderId,
-    toStatus: statusStr as ShipmentStatus,
-    fromStatus: capturedFromStatus as ShipmentStatus,
-  });
+  try {
+    dispatchShipmentEvent({
+      orderId: params.orderId,
+      toStatus: statusStr as ShipmentStatus,
+      fromStatus: capturedFromStatus as ShipmentStatus,
+    });
+  } catch (dispatchError: any) {
+    console.warn('[OrderStatus] Non-blocking dispatch hook failed', {
+      orderId: params.orderId,
+      toStatus: statusStr,
+      message: String(dispatchError?.message || 'Unknown dispatch error'),
+    });
+    // dispatchShipmentEvent is non-critical - swallow errors
+  }
 
   return updatedOrder;
 }
@@ -174,7 +210,19 @@ export async function appendShipmentLog(params: {
   status: string;
   updatedBy: string;
   note?: string;
+  fromStatus?: string | null;
+  actorId?: string | null;
+  actorType?: string | null;
+  metadata?: unknown;
+  organizationId?: string | null;
+  tenantId?: string | null;
+  db?: any;
 }) {
+  const db = params.db ?? (prisma as any);
+  const timestamp = new Date();
+  const serializedMetadata = params.metadata
+    ? (typeof params.metadata === 'string' ? params.metadata : JSON.stringify(params.metadata))
+    : null;
   const payload = {
     orderId: params.orderId,
     status: params.status,
@@ -185,21 +233,56 @@ export async function appendShipmentLog(params: {
   // Keep backward compatibility with the existing timeline table.
   const statusStr = String(params.status);
 
-  await prisma.orderTimeline.create({
-    data: {
-      orderId: params.orderId,
-      status: statusStr,
-      note: params.note || `Shipment status changed to ${statusStr}`,
-      createdAt: new Date(),
-      description: params.note || `Shipment status changed to ${statusStr}`,
-      timestamp: new Date(),
-    },
-  });
+  try {
+    await db.orderTimeline.create({
+      data: {
+        orderId:     params.orderId,
+        status:      statusStr,
+        fromStatus:  params.fromStatus ?? null,
+        note:        params.note || `Shipment status changed to ${statusStr}`,
+        actorId:     params.actorId ?? null,
+        actorType:   params.actorType ?? null,
+        source:      params.actorType ? 'SYSTEM' : null,
+        metadata:    serializedMetadata,
+        organizationId: params.organizationId ?? null,
+        tenantId:    params.tenantId ?? null,
+        createdAt:   timestamp,
+        description: params.note || `Shipment status changed to ${statusStr}`,
+        timestamp:   timestamp,
+      },
+    });
+  } catch (e: any) {
+    console.warn("[Workflow] orderTimeline.create failed (non-critical):", e?.message);
+  }
 
   // New shipping log table is additive and optional until migrations are applied.
   try {
-    await (prisma as any).shipmentLog.create({ data: payload });
-  } catch {
-    // No-op to avoid breaking runtime on environments that haven't migrated yet.
+    await db.shipmentLog.create({
+      data: {
+        ...payload,
+        fromStatus: params.fromStatus ?? null,
+        actorId: params.actorId ?? null,
+        actorType: params.actorType ?? null,
+        metadata: serializedMetadata,
+        organizationId: params.organizationId ?? null,
+        tenantId: params.tenantId ?? null,
+      },
+    });
+  } catch (e: any) {
+    const code = String(e?.code || '');
+    if (code === 'P2021' || code === 'P2022') {
+      warnWorkflowOnce(
+        'shipment-log-schema-missing',
+        '[Workflow] shipmentLog unavailable, continuing without shipmentLog writes',
+        { code }
+      );
+      return;
+    }
+
+    console.warn('[Workflow] shipmentLog.create failed (non-critical)', {
+      orderId: params.orderId,
+      status: statusStr,
+      message: String(e?.message || 'Unknown error'),
+    });
   }
 }

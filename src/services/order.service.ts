@@ -4,6 +4,16 @@ import { serializePayload } from '@/lib/events/payload-helper';
 import { isValidTransition } from '@/modules/orders/shipment_status/validator';
 import { normalizeShipmentStatus } from '@/modules/orders/shipment_status/constants';
 import { appendShipmentLog } from '@/lib/shipping/workflow';
+import {
+  canTransitionWarehouseStatus,
+  normalizeWarehouseStatus,
+  type WarehouseLifecycleStatus,
+} from '@/lib/warehouse/lifecycle';
+import {
+  recordWarehouseLifecycle,
+  type WarehouseLifecycleAction,
+} from '@/lib/events/OrderEventBus';
+import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
 
 import { emitShipmentEvent } from '@/modules/events/dispatcher';
 
@@ -17,13 +27,51 @@ export class OrderServiceError extends Error {
 }
 
 // Universal order lookup: by internal id OR trackingId
-async function findOrder(orderId: string, args?: Prisma.OrderFindFirstArgs) {
+type OrderScopeInput = {
+  organizationId?: string | null;
+  tenantId?: string | null;
+  auditContext?: {
+    organizationId?: string | null;
+    tenantId?: string | null;
+  } | null;
+};
+
+async function resolveOrderScope(input?: OrderScopeInput) {
+  const organizationId = input?.organizationId ?? input?.auditContext?.organizationId ?? null;
+  const tenantId = input?.tenantId ?? input?.auditContext?.tenantId ?? null;
+
+  if (organizationId) {
+    return { organizationId, tenantId };
+  }
+
+  const tenantContext = await getTenantContext();
+  if (tenantContext.organizationId) {
+    return tenantContext;
+  }
+
+  return null;
+}
+
+async function findOrder(
+  orderId: string,
+  organizationId: string,
+  tenantId?: string | null,
+  args?: any
+) {
   const id = String(orderId ?? '').trim();
   if (!id) return null;
 
+  const scopedWhere = {
+    AND: [
+      { OR: [{ id }, { trackingId: id }] },
+      tenantScopeWhere({ organizationId, tenantId: tenantId ?? null }),
+      ...(args?.where ? [args.where] : []),
+    ],
+  };
+
   return prisma.order.findFirst({
-    where: { OR: [{ id }, { trackingId: id }] },
     ...args,
+    where: scopedWhere,
   });
 }
 
@@ -66,6 +114,19 @@ const DEFAULT_LAT = 30.0444;
 const DEFAULT_LNG = 31.2357;
 const geocodeCache = new Map<string, { lat: number; lng: number }>();
 let previousGeocodeResult: { lat: number; lng: number } | null = null;
+const serviceWarnedKeys = new Set<string>();
+
+function isTransactionTimeoutError(error: any) {
+  const code = String(error?.code || '');
+  const message = String(error?.message || '').toLowerCase();
+  return code === 'P2028' || (message.includes('transaction') && message.includes('timed out'));
+}
+
+function warnServiceOnce(key: string, message: string, details: Record<string, unknown>) {
+  if (serviceWarnedKeys.has(key)) return;
+  serviceWarnedKeys.add(key);
+  console.warn(message, details);
+}
 
 async function geocodeAddress(params: {
   address?: string;
@@ -160,7 +221,14 @@ async function appendLifecycleLogs(params: {
     data: {
       orderId: params.orderId,
       status: eventStatus,
+      fromStatus: null,
       note,
+      actorId: null,
+      actorType: 'SYSTEM',
+      source: 'SYSTEM',
+      metadata: null,
+      organizationId: null,
+      tenantId: null,
       createdAt: at,
       description: note,
       timestamp: at,
@@ -168,14 +236,27 @@ async function appendLifecycleLogs(params: {
   });
 
   if (ORDER_EVENT_STATUSES.has(eventStatus)) {
-    await (params.tx as any).orderEvent.create({
-      data: {
-        orderId: params.orderId,
-        status: eventStatus,
-        note,
-        createdAt: at,
-      },
-    });
+    try {
+      await (params.tx as any).orderEvent.create({
+        data: {
+          orderId: params.orderId,
+          status: eventStatus,
+          note,
+          createdAt: at,
+        },
+      });
+    } catch (error: any) {
+      const code = String(error?.code || '');
+      if (code === 'P2021' || code === 'P2022') {
+        warnServiceOnce(
+          'order-event-schema-missing',
+          '[OrderService] orderEvent unavailable; timeline writes remain active',
+          { code }
+        );
+        return;
+      }
+      throw error;
+    }
   }
 }
 
@@ -238,8 +319,52 @@ function buildAssignmentNote(params: {
   return [sourceLabel, changeLabel, params.capacityWarning].filter(Boolean).join(' | ');
 }
 
+const WAREHOUSE_ACTION_STATES: Record<WarehouseLifecycleAction, WarehouseLifecycleStatus> = {
+  ASSIGN: 'PENDING_RECEIPT',
+  RECEIVE: 'RECEIVED_AT_WAREHOUSE',
+  SORT: 'SORTING',
+  READY_FOR_DISPATCH: 'READY_FOR_DISPATCH',
+  RETURN_TO_WAREHOUSE: 'RETURNED_TO_WAREHOUSE',
+};
+
+function buildWarehouseLifecycleNote(params: {
+  action: WarehouseLifecycleAction;
+  warehouseName?: string | null;
+  previousStatus?: string | null;
+  nextStatus: WarehouseLifecycleStatus;
+}) {
+  const actionLabel =
+    params.action === 'ASSIGN'
+      ? 'Warehouse assigned'
+      : params.action === 'RECEIVE'
+        ? 'Received at warehouse'
+        : params.action === 'SORT'
+          ? 'Sorting'
+          : params.action === 'READY_FOR_DISPATCH'
+            ? 'Ready for dispatch'
+            : 'Returned to warehouse';
+
+  const warehouseLabel = params.warehouseName ? `: ${params.warehouseName}` : '';
+  const previousLabel = params.previousStatus ? ` from ${normalizeWarehouseStatus(params.previousStatus)}` : '';
+  return `${actionLabel}${warehouseLabel}${previousLabel} -> ${params.nextStatus}`;
+}
+
+function buildWarehouseCounterSeed() {
+  return {
+    PENDING_RECEIPT: 0,
+    RECEIVED_AT_WAREHOUSE: 0,
+    SORTING: 0,
+    READY_FOR_DISPATCH: 0,
+    RETURNED_TO_WAREHOUSE: 0,
+  } satisfies Record<WarehouseLifecycleStatus, number>;
+}
+
 export class OrderService {
-  static async updateStatus(orderId: string, status: string) {
+  static async updateStatus(
+    orderId: string,
+    status: string,
+    auditContext?: { organizationId?: string | null; tenantId?: string | null } | null
+  ) {
     const id = String(orderId ?? '').trim();
 
     if (!id) {
@@ -251,11 +376,22 @@ export class OrderService {
     }
 
     const nextStatus = normalizeShipmentStatus(status);
+    const scope = await resolveOrderScope({ auditContext });
+
+    if (!scope?.organizationId) {
+      return { error: 'Order not found', status: 404 };
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findFirst({
         where: {
-          OR: [{ id }, { trackingId: id }],
+          AND: [
+            { OR: [{ id }, { trackingId: id }] },
+            tenantScopeWhere({
+              organizationId: scope.organizationId,
+              tenantId: scope.tenantId ?? null,
+            }),
+          ],
         },
       });
 
@@ -320,18 +456,230 @@ export class OrderService {
     return result;
   }
 
+  static async updateWarehouseLifecycle(input: {
+    orderId: string;
+    action: WarehouseLifecycleAction;
+    warehouseId?: string | null;
+    note?: string | null;
+    organizationId?: string | null;
+    tenantId?: string | null;
+    auditContext?: {
+      organizationId?: string | null;
+      tenantId?: string | null;
+    } | null;
+    actorId?: string | null;
+    actorType?: string | null;
+  }) {
+    const id = String(input.orderId ?? '').trim();
+    if (!id) throw new OrderServiceError(400, 'orderId is required');
+
+    const scope = await resolveOrderScope(input);
+    if (!scope?.organizationId) throw new OrderServiceError(404, 'Order not found');
+
+    const action = input.action;
+    if (!Object.prototype.hasOwnProperty.call(WAREHOUSE_ACTION_STATES, action)) {
+      throw new OrderServiceError(400, 'Invalid warehouse action');
+    }
+
+    const nextWarehouseStatus = WAREHOUSE_ACTION_STATES[action];
+    const order = await findOrder(id, scope.organizationId, scope.tenantId, {
+      include: { warehouse: true },
+    });
+
+    if (!order) throw new OrderServiceError(404, 'Order not found');
+
+    const resolvedWarehouseId = String(input.warehouseId || order.warehouseId || '').trim() || null;
+    const needsWarehouse = action === 'ASSIGN' || action === 'RECEIVE' || action === 'SORT' || action === 'READY_FOR_DISPATCH' || action === 'RETURN_TO_WAREHOUSE';
+    let targetWarehouse = null as null | { id: string; name: string; branchId: string | null };
+
+    if (needsWarehouse) {
+      if (!resolvedWarehouseId) {
+        throw new OrderServiceError(400, 'warehouseId is required for warehouse lifecycle actions');
+      }
+
+      targetWarehouse = await prisma.warehouse.findFirst({
+        where: {
+          id: resolvedWarehouseId,
+          organizationId: scope.organizationId,
+        },
+        select: { id: true, name: true, branchId: true },
+      });
+
+      if (!targetWarehouse) {
+        throw new OrderServiceError(404, 'Warehouse not found');
+      }
+
+      if (order.branchId && targetWarehouse.branchId && order.branchId !== targetWarehouse.branchId) {
+        throw new OrderServiceError(422, 'Warehouse must belong to the same branch as the order');
+      }
+    }
+
+    const currentWarehouseStatus = normalizeWarehouseStatus(order.warehouseStatus || 'PENDING_RECEIPT');
+    if (
+      action !== 'ASSIGN' &&
+      action !== 'RETURN_TO_WAREHOUSE' &&
+      !canTransitionWarehouseStatus(currentWarehouseStatus, nextWarehouseStatus) &&
+      currentWarehouseStatus !== nextWarehouseStatus
+    ) {
+      throw new OrderServiceError(
+        422,
+        `Invalid warehouse transition: cannot move from ${currentWarehouseStatus} to ${nextWarehouseStatus}`
+      );
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const data: Prisma.OrderUpdateInput = {
+        warehouseStatus: nextWarehouseStatus,
+      };
+
+      if (targetWarehouse) {
+        data.warehouse = { connect: { id: targetWarehouse.id } };
+      }
+
+      const updatedOrder = await tx.order.update({
+        where: { id: order.id },
+        data,
+        include: { warehouse: true },
+      });
+
+      await recordWarehouseLifecycle({
+        db: tx,
+        orderId: order.id,
+        action,
+        warehouseId: targetWarehouse?.id ?? order.warehouseId ?? null,
+        warehouseName: targetWarehouse?.name ?? order.warehouse?.name ?? null,
+        previousStatus: currentWarehouseStatus,
+        nextStatus: nextWarehouseStatus,
+        note:
+          input.note ||
+          buildWarehouseLifecycleNote({
+            action,
+            warehouseName: targetWarehouse?.name ?? order.warehouse?.name ?? null,
+            previousStatus: currentWarehouseStatus,
+            nextStatus: nextWarehouseStatus,
+          }),
+        organizationId: scope.organizationId,
+        tenantId: scope.tenantId ?? null,
+        actorId: input.actorId ?? null,
+        actorType: input.actorType ?? 'ADMIN',
+        updatedBy: input.actorType ?? 'ADMIN',
+      });
+
+      return updatedOrder;
+    });
+
+    return { data: updated, status: 200 };
+  }
+
+  static async listWarehouseShipments(params: {
+    warehouseId?: string | null;
+    branchId?: string | null;
+    status?: string | null;
+    search?: string | null;
+    cursor?: string | null;
+    page?: number;
+    pageSize?: number;
+    organizationId?: string | null;
+    tenantId?: string | null;
+    auditContext?: {
+      organizationId?: string | null;
+      tenantId?: string | null;
+    } | null;
+  }) {
+    const scope = await resolveOrderScope(params);
+    if (!scope?.organizationId) {
+      return {
+        data: [],
+        meta: {
+          total: 0,
+          page: params.page ?? 1,
+          pageSize: Math.min(50, params.pageSize ?? 20),
+          totalPages: 0,
+          counters: buildWarehouseCounterSeed(),
+        },
+      };
+    }
+
+    const page = Math.max(1, params.page ?? 1);
+    const pageSize = Math.min(50, params.pageSize ?? 20);
+    const search = String(params.search ?? '').trim();
+    const baseWhere: Prisma.OrderWhereInput = {
+      ...tenantScopeWhere(scope),
+      ...(params.branchId && params.branchId !== 'global' ? { branchId: params.branchId } : {}),
+      ...(params.warehouseId ? { warehouseId: params.warehouseId } : {}),
+    };
+
+    const listWhere: Prisma.OrderWhereInput = {
+      ...baseWhere,
+      ...(params.status ? { warehouseStatus: normalizeWarehouseStatus(params.status) } : {}),
+      ...(search
+        ? {
+            OR: [
+              { trackingId: { contains: search } },
+              { customerName: { contains: search } },
+              { customerPhone: { contains: search } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, counterRows, orders] = await Promise.all([
+      prisma.order.count({ where: listWhere }),
+      prisma.order.findMany({
+        where: baseWhere,
+        select: { warehouseStatus: true },
+      }),
+      prisma.order.findMany({
+        where: listWhere,
+        orderBy: { updatedAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          warehouse: { select: { id: true, name: true, location: true } },
+          driver: { select: { id: true, name: true, phone: true } },
+          merchant: { select: { id: true, name: true, companyName: true } },
+        },
+      }),
+    ]);
+
+    const counters = counterRows.reduce((acc, row) => {
+      const key = normalizeWarehouseStatus(row.warehouseStatus || 'PENDING_RECEIPT');
+      acc[key] += 1;
+      return acc;
+    }, buildWarehouseCounterSeed());
+
+    return {
+      data: orders,
+      meta: {
+        total,
+        page,
+        pageSize,
+        totalPages: Math.ceil(total / pageSize),
+        counters,
+      },
+    };
+  }
+
   static async adminUpdateOrder(input: {
     orderId: string;
     status?: string;
     driverId?: string;
     note?: string;
     organizationId?: string | null;
+    tenantId?: string | null;
+    auditContext?: {
+      organizationId?: string | null;
+      tenantId?: string | null;
+    } | null;
   }) {
     const { orderId, status, driverId, note } = input;
     const id = String(orderId ?? '').trim();
     if (!id) throw new OrderServiceError(400, 'orderId is required');
 
-    const order = await findOrder(id);
+    const scope = await resolveOrderScope(input);
+    if (!scope?.organizationId) throw new OrderServiceError(404, 'Order not found');
+
+    const order = await findOrder(id, scope.organizationId, scope.tenantId);
     if (!order) throw new OrderServiceError(404, 'Order not found');
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -425,15 +773,33 @@ export class OrderService {
     orderId: string;
     driverId: string;
     organizationId?: string | null;
+    tenantId?: string | null;
+    auditContext?: {
+      organizationId?: string | null;
+      tenantId?: string | null;
+    } | null;
   }) {
     return OrderService.adminUpdateOrder(input);
   }
 
-  static async getTimeline(orderId: string) {
+  static async getTimeline(
+    orderId: string,
+    scopeInput?: {
+      organizationId?: string | null;
+      tenantId?: string | null;
+      auditContext?: {
+        organizationId?: string | null;
+        tenantId?: string | null;
+      } | null;
+    }
+  ) {
     const id = String(orderId ?? '').trim();
     if (!id) return [];
 
-    const order = await findOrder(id);
+    const scope = await resolveOrderScope(scopeInput);
+    if (!scope?.organizationId) return [];
+
+    const order = await findOrder(id, scope.organizationId, scope.tenantId);
     if (!order) return [];
 
     try {
@@ -467,12 +833,27 @@ export class OrderService {
     }));
   }
 
-  static async assignDriver(input: { orderId: string; driverId: string; source?: AssignmentSource }): Promise<DriverAssignmentResult> {
+  static async assignDriver(input: {
+    orderId: string;
+    driverId: string;
+    source?: AssignmentSource;
+    organizationId?: string | null;
+    tenantId?: string | null;
+    auditContext?: {
+      organizationId?: string | null;
+      tenantId?: string | null;
+    } | null;
+  }): Promise<DriverAssignmentResult> {
     const { orderId, driverId } = input;
     const normalizedDriverId = driverId.trim();
     const source: AssignmentSource = input.source === 'AUTO' ? 'AUTO' : 'MANUAL';
+    const scope = await resolveOrderScope(input);
 
-    const order = await findOrder(orderId, { include: { driver: true } });
+    if (!scope?.organizationId) {
+      throw new OrderServiceError(404, 'Order not found');
+    }
+
+    const order = await findOrder(orderId, scope.organizationId, scope.tenantId, { include: { driver: true } });
     if (!order) {
       throw new OrderServiceError(404, 'Order not found');
     }
@@ -519,42 +900,55 @@ export class OrderService {
     }
 
     if (!normalizedDriverId) {
-      return prisma.$transaction(async (tx) => {
-        const updated = await tx.order.update({
-          where: { id: order.id },
-          data: {
-            driver: { disconnect: true },
-          },
-          include: { driver: true },
-        });
-
-        if (order.driverId) {
-          await syncDriverLoadStatus(tx, order.driverId);
-        }
-
-        if (source === 'MANUAL') {
-          await appendShipmentLog({
-            orderId: order.id,
-            status: updated.status,
-            updatedBy: getAssignmentActor(source),
-            note: buildAssignmentNote({
-              source,
-              previousDriverId: order.driverId,
-              nextDriverId: null,
-            }),
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const updated = await tx.order.update({
+            where: { id: order.id },
+            data: {
+              driver: { disconnect: true },
+            },
+            include: { driver: true },
           });
-        }
 
-        return {
-          order: updated,
-          applied: true,
-          source,
-          previousDriverId: order.driverId,
+          if (order.driverId) {
+            await syncDriverLoadStatus(tx, order.driverId);
+          }
+
+          if (source === 'MANUAL') {
+            await appendShipmentLog({
+              orderId: order.id,
+              status: updated.status,
+              updatedBy: getAssignmentActor(source),
+              note: buildAssignmentNote({
+                source,
+                previousDriverId: order.driverId,
+                nextDriverId: null,
+              }),
+              db: tx,
+            });
+          }
+
+          return {
+            order: updated,
+            applied: true,
+            source,
+            previousDriverId: order.driverId,
+            nextDriverId: null,
+            manualOverrideActive: manualOverrideActive || source === 'MANUAL',
+            capacityWarning: null,
+          };
+        });
+      } catch (error: any) {
+        console.error('[OrderService] assignDriver transaction failed', {
+          orderId: order.id,
           nextDriverId: null,
-          manualOverrideActive: manualOverrideActive || source === 'MANUAL',
-          capacityWarning: null,
-        };
-      });
+          source,
+          timeout: isTransactionTimeoutError(error),
+          code: String(error?.code || ''),
+          message: String(error?.message || 'Unknown error'),
+        });
+        throw error;
+      }
     }
 
     const driver = await prisma.driver.findUnique({
@@ -565,89 +959,115 @@ export class OrderService {
       throw new OrderServiceError(404, 'Driver not found');
     }
 
-    return prisma.$transaction(async (tx) => {
-      const previousStatus = normalizeShipmentStatus(order.status);
-      const nextStatus = isValidTransition(previousStatus, 'PICKUP_REQUESTED')
-        ? 'PICKUP_REQUESTED'
-        : previousStatus;
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const previousStatus = normalizeShipmentStatus(order.status);
+        const nextStatus = isValidTransition(previousStatus, 'PICKUP_REQUESTED')
+          ? 'PICKUP_REQUESTED'
+          : previousStatus;
 
-      const isOrderActive = !TERMINAL_ORDER_STATUSES.has(previousStatus as (typeof TERMINAL_ORDER_STATUSES extends Set<infer T> ? T : never));
-      const existingTargetLoad = await countActiveOrdersForDriver(tx, normalizedDriverId);
-      const projectedTargetLoad = existingTargetLoad + (order.driverId === normalizedDriverId || !isOrderActive ? 0 : 1);
-      const capacityWarning =
-        projectedTargetLoad > MAX_ACTIVE_ORDERS_PER_DRIVER
-          ? `Driver will exceed the recommended limit of ${MAX_ACTIVE_ORDERS_PER_DRIVER} active orders.`
-          : null;
+        const isOrderActive = !TERMINAL_ORDER_STATUSES.has(previousStatus as (typeof TERMINAL_ORDER_STATUSES extends Set<infer T> ? T : never));
+        const existingTargetLoad = await countActiveOrdersForDriver(tx, normalizedDriverId);
+        const projectedTargetLoad = existingTargetLoad + (order.driverId === normalizedDriverId || !isOrderActive ? 0 : 1);
+        const capacityWarning =
+          projectedTargetLoad > MAX_ACTIVE_ORDERS_PER_DRIVER
+            ? `Driver will exceed the recommended limit of ${MAX_ACTIVE_ORDERS_PER_DRIVER} active orders.`
+            : null;
 
-      const updated = await tx.order.update({
-        where: { id: order.id },
-        data: {
-          driver: { connect: { id: normalizedDriverId } },
-          status: nextStatus,
-        },
-        include: { driver: true },
-      });
-
-      await syncDriverLoadStatus(tx, normalizedDriverId);
-
-      if (order.driverId && order.driverId !== normalizedDriverId) {
-        await syncDriverLoadStatus(tx, order.driverId);
-      }
-
-      await tx.integrationEvent.create({
-        data: {
-          eventType: "ORDER_ASSIGNED",
-          payload: JSON.stringify({
-            orderId: order.id,
-            previousDriverId: order.driverId,
-            driverId: normalizedDriverId,
-            source,
-            manualOverride: source === 'MANUAL',
+        const updated = await tx.order.update({
+          where: { id: order.id },
+          data: {
+            driver: { connect: { id: normalizedDriverId } },
             status: nextStatus,
-            timestamp: new Date().toISOString()
-          }),
-          status: "PENDING"
-        }
-      });
-
-      if (nextStatus !== previousStatus) {
-        await appendLifecycleLogs({
-          tx,
-          orderId: order.id,
-          status: nextStatus,
-          note: `Changed from ${previousStatus}`,
+          },
+          include: { driver: true },
         });
-      }
 
-      await appendShipmentLog({
-        orderId: order.id,
-        status: updated.status,
-        updatedBy: getAssignmentActor(source),
-        note: buildAssignmentNote({
+        await syncDriverLoadStatus(tx, normalizedDriverId);
+
+        if (order.driverId && order.driverId !== normalizedDriverId) {
+          await syncDriverLoadStatus(tx, order.driverId);
+        }
+
+        await tx.integrationEvent.create({
+          data: {
+            eventType: "ORDER_ASSIGNED",
+            payload: JSON.stringify({
+              orderId: order.id,
+              previousDriverId: order.driverId,
+              driverId: normalizedDriverId,
+              source,
+              manualOverride: source === 'MANUAL',
+              status: nextStatus,
+              timestamp: new Date().toISOString()
+            }),
+            status: "PENDING"
+          }
+        });
+
+        if (nextStatus !== previousStatus) {
+          await appendLifecycleLogs({
+            tx,
+            orderId: order.id,
+            status: nextStatus,
+            note: `Changed from ${previousStatus}`,
+          });
+        }
+
+        await appendShipmentLog({
+          orderId: order.id,
+          status: updated.status,
+          updatedBy: getAssignmentActor(source),
+          note: buildAssignmentNote({
+            source,
+            previousDriverId: order.driverId,
+            nextDriverId: normalizedDriverId,
+            capacityWarning,
+          }),
+          db: tx,
+        });
+
+        return {
+          order: updated,
+          applied: true,
           source,
           previousDriverId: order.driverId,
           nextDriverId: normalizedDriverId,
+          manualOverrideActive: manualOverrideActive || source === 'MANUAL',
           capacityWarning,
-        }),
+        };
       });
-
-      return {
-        order: updated,
-        applied: true,
-        source,
-        previousDriverId: order.driverId,
+    } catch (error: any) {
+      console.error('[OrderService] assignDriver transaction failed', {
+        orderId: order.id,
         nextDriverId: normalizedDriverId,
-        manualOverrideActive: manualOverrideActive || source === 'MANUAL',
-        capacityWarning,
-      };
-    });
+        source,
+        timeout: isTransactionTimeoutError(error),
+        code: String(error?.code || ''),
+        message: String(error?.message || 'Unknown error'),
+      });
+      throw error;
+    }
   }
 
-  static async getTrackingDetails(trackingId: string) {
+  static async getTrackingDetails(
+    trackingId: string,
+    scopeInput?: {
+      organizationId?: string | null;
+      tenantId?: string | null;
+      auditContext?: {
+        organizationId?: string | null;
+        tenantId?: string | null;
+      } | null;
+    }
+  ) {
     const id = String(trackingId ?? '').trim();
     if (!id) throw new OrderServiceError(400, 'Tracking ID required');
 
-    const order = await findOrder(id);
+    const scope = await resolveOrderScope(scopeInput);
+    if (!scope?.organizationId) throw new OrderServiceError(404, 'Order not found');
+
+    const order = await findOrder(id, scope.organizationId, scope.tenantId);
     if (!order) throw new OrderServiceError(404, 'Order not found');
 
     return {
@@ -885,12 +1305,16 @@ export class OrderService {
     const validOrders: any[] = [];
     const errors: Array<{ row: number; reason: string; data?: any; rawData?: any; parsedData?: any }> = [];
     let failedCount = 0;
+    let nonMeaningfulRows = 0;
+    let skippedExistingOrders = 0;
+    let dedupedByCreateConflict = 0;
 
     // Cache for organizations and merchants to avoid excessive DB calls
     const orgCache = new Map<string, string>();
     const merchantCache = new Map<string, string>();
     const seenTrackingIds = new Set<string>();
     const seenOrderCodes = new Set<string>();
+    const seenBusinessKeys = new Set<string>();
 
     const isPlaceholderValue = (value: string) => {
       const normalized = String(value || '').trim().toLowerCase();
@@ -898,6 +1322,12 @@ export class OrderService {
     };
 
     const normalizeMerchantName = (value: string) => String(value || '').trim().replace(/\s+/g, ' ');
+
+    const normalizeBusinessValue = (value: string | number | null | undefined) =>
+      String(value ?? '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
 
     const sanitizeImportError = (err: any, fallback = 'Row import failed') => {
       const code = String(err?.code || '');
@@ -987,10 +1417,7 @@ export class OrderService {
       const isMeaningful = !!(rawName || rawPhone || rawAddress);
       
       if (!isMeaningful) {
-        // Only log if it's not a completely empty object to avoid log bloat
-        if (Object.keys(row).length > 0) {
-          console.log(`[Import] Skipping non-meaningful row ${rowNum}`);
-        }
+        nonMeaningfulRows += 1;
         continue;
       }
 
@@ -1003,13 +1430,6 @@ export class OrderService {
         };
 
         const phone = normalizePhone(rawPhone);
-
-        // ROW DEBUG (IMPORTANT)
-        console.log(`ROW DEBUG [Row ${rowNum}]:`, {
-          raw: row,
-          rawPhone,
-          normalized: phone
-        });
 
         const cleanRow = {
           trackingId: pick(row, ['trackingid', 'tracking id', 'tracking_id', 'orderid', 'order id', 'order_id']),
@@ -1084,7 +1504,7 @@ export class OrderService {
 
           const existing = await prisma.order.findUnique({ where: { trackingId: cleanRow.trackingId } });
           if (existing) {
-            console.log(`[OrderService] Skipping existing order: ${cleanRow.trackingId}`);
+            skippedExistingOrders += 1;
             validOrders.push(existing);
             continue;
           }
@@ -1103,6 +1523,47 @@ export class OrderService {
           }
 
           seenOrderCodes.add(cleanRow.orderCode);
+        }
+
+        const hasTrackingId = !!(cleanRow.trackingId && cleanRow.trackingId !== 'NaN');
+        const hasOrderCode = !!(cleanRow.orderCode && cleanRow.orderCode !== 'NaN');
+
+        // Deterministic fallback idempotency for rows missing external identifiers.
+        if (!hasTrackingId && !hasOrderCode) {
+          const businessKey = [
+            normalizeBusinessValue(organizationId),
+            normalizeBusinessValue(cleanRow.customerPhone),
+            normalizeBusinessValue(cleanRow.customerName),
+            normalizeBusinessValue(cleanRow.deliveryAddress),
+            normalizeBusinessValue(cleanRow.codAmount),
+            normalizeBusinessValue(cleanRow.productName),
+            normalizeBusinessValue(cleanRow.quantity),
+          ].join('|');
+
+          if (seenBusinessKeys.has(businessKey)) {
+            throw new Error('Duplicate business row in import file (missing trackingId/orderCode).');
+          }
+
+          const existingByBusinessKey = await prisma.order.findFirst({
+            where: {
+              organizationId,
+              customerPhone: cleanRow.customerPhone,
+              customerName: cleanRow.customerName,
+              deliveryAddress: cleanRow.deliveryAddress,
+              codAmount: cleanRow.codAmount,
+              productName: cleanRow.productName,
+              quantity: cleanRow.quantity,
+            },
+          });
+
+          if (existingByBusinessKey) {
+            skippedExistingOrders += 1;
+            validOrders.push(existingByBusinessKey);
+            seenBusinessKeys.add(businessKey);
+            continue;
+          }
+
+          seenBusinessKeys.add(businessKey);
         }
 
         // 5. Resolve Merchant safely (find/create with race-safe duplicate handling).
@@ -1148,40 +1609,81 @@ export class OrderService {
               phone: cleanRow.customerPhone || '',
             });
 
-        const order = await prisma.order.create({
-          data: {
-            trackingId: finalTrackingId,
-            orderCode: finalOrderCode,
-            customerName: cleanRow.customerName,
-            customerPhone: cleanRow.customerPhone,
-            phone2: cleanRow.phone2 || null,
-            governorate: cleanRow.city,
-            area: cleanRow.area || null,
-            deliveryAddress: cleanRow.deliveryAddress,
-            landmark: cleanRow.landmark || null,
-            productName: cleanRow.productName,
-            quantity: cleanRow.quantity,
-            codAmount: cleanRow.codAmount,
-            notes: cleanRow.notes || null,
-            status: cleanRow.status || 'CREATED',
-            merchant: { connect: { id: resolvedMerchantId } },
-            customer: { connect: { id: customer.id } },
-            organization: { connect: { id: organizationId } },
-            ...(defaultTenantId ? { tenant: { connect: { id: defaultTenantId } } } : {}),
-            pickupBranch: cleanRow.pickupBranch || null,
-            deliveryType: cleanRow.deliveryType || 'DELIVERY',
-            pickupAddress: null,
-            lat: coordinates.lat,
-            lng: coordinates.lng,
-            // Keep old coordinate fields in sync while legacy modules still reference them.
-            driverLat: coordinates.lat,
-            driverLng: coordinates.lng,
+        if (!hasTrackingId && !hasOrderCode) {
+          const lastChanceDuplicate = await prisma.order.findFirst({
+            where: {
+              organizationId,
+              customerPhone: cleanRow.customerPhone,
+              customerName: cleanRow.customerName,
+              deliveryAddress: cleanRow.deliveryAddress,
+              codAmount: cleanRow.codAmount,
+              productName: cleanRow.productName,
+              quantity: cleanRow.quantity,
+            },
+          });
+
+          if (lastChanceDuplicate) {
+            skippedExistingOrders += 1;
+            validOrders.push(lastChanceDuplicate);
+            continue;
           }
-        });
+        }
+
+        let order;
+        try {
+          order = await prisma.order.create({
+            data: {
+              trackingId: finalTrackingId,
+              orderCode: finalOrderCode,
+              customerName: cleanRow.customerName,
+              customerPhone: cleanRow.customerPhone,
+              phone2: cleanRow.phone2 || null,
+              governorate: cleanRow.city,
+              area: cleanRow.area || null,
+              deliveryAddress: cleanRow.deliveryAddress,
+              landmark: cleanRow.landmark || null,
+              productName: cleanRow.productName,
+              quantity: cleanRow.quantity,
+              codAmount: cleanRow.codAmount,
+              notes: cleanRow.notes || null,
+              status: cleanRow.status || 'CREATED',
+              merchant: { connect: { id: resolvedMerchantId } },
+              customer: { connect: { id: customer.id } },
+              organization: { connect: { id: organizationId } },
+              ...(defaultTenantId ? { tenant: { connect: { id: defaultTenantId } } } : {}),
+              pickupBranch: cleanRow.pickupBranch || null,
+              deliveryType: cleanRow.deliveryType || 'DELIVERY',
+              pickupAddress: null,
+              lat: coordinates.lat,
+              lng: coordinates.lng,
+              // Keep old coordinate fields in sync while legacy modules still reference them.
+              driverLat: coordinates.lat,
+              driverLng: coordinates.lng,
+            }
+          });
+        } catch (createErr: any) {
+          const code = String(createErr?.code || '');
+          if (code === 'P2002') {
+            const existingByUnique = await prisma.order.findFirst({
+              where: {
+                OR: [
+                  { trackingId: finalTrackingId },
+                  { orderCode: finalOrderCode },
+                ],
+              },
+            });
+
+            if (existingByUnique) {
+              dedupedByCreateConflict += 1;
+              validOrders.push(existingByUnique);
+              continue;
+            }
+          }
+          throw createErr;
+        }
 
         // Event Dispatching
         void emitShipmentEvent("ORDER_CREATED", { orderId: order.id });
-        console.log(`[Import] Row ${rowNum} success: ${order.trackingId}`);
         validOrders.push(order);
 
       } catch (err: any) {
@@ -1196,6 +1698,15 @@ export class OrderService {
         });
       }
     }
+
+    console.info('[OrderService] Bulk import summary', {
+      totalRows: rows.length,
+      imported: validOrders.length,
+      failed: failedCount,
+      nonMeaningfulRows,
+      skippedExistingOrders,
+      dedupedByCreateConflict,
+    });
 
     return {
       successCount: validOrders.length,

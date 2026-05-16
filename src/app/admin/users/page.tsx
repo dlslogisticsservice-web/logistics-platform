@@ -62,12 +62,12 @@ export default function UsersPage() {
         {t("addUser")}
       </Button>
       {isFreePlan && filteredUsers.length >= 5 && (
-        <div className="mb-4 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-indigo-800">
           <span>Upgrade to Pro to add more users.</span>
           {currentPlan !== "pro" && (
             <button
               onClick={() => router.push("/admin/billing")}
-              className="ml-4 inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-600 active:scale-95 transition-all"
+              className="ml-4 inline-flex items-center gap-1.5 rounded-md bg-indigo-500 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-600 active:scale-95 transition-all"
             >
               ⚡ Upgrade to Pro
             </button>

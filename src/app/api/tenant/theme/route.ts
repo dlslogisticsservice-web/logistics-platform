@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getTenantContext } from '@/lib/tenant/context';
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 const DEFAULT_ACCENT = '#EFFF3A';
 
 export async function GET(request: Request) {

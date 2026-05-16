@@ -96,7 +96,7 @@ export default function EngineeringBacklog() {
                   <div className="flex items-center gap-3 mb-2">
                     <span className={`px-2 py-1 rounded-md text-[10px] font-black uppercase ${
                       task.priority === 'CRITICAL' ? 'bg-red-100 text-red-700' :
-                      task.priority === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+                      task.priority === 'HIGH' ? 'bg-indigo-100 text-indigo-700' :
                       'bg-blue-100 text-blue-700'
                     }`}>
                       {task.priority}

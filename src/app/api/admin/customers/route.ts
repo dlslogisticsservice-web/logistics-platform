@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
@@ -45,9 +46,9 @@ export async function GET(request: Request) {
     console.error("Fetch customers error:", error);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT', 'DISPATCHER', 'WAREHOUSE_MANAGER', 'MERCHANT'] });
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
     if (!organizationId) {
@@ -69,4 +70,4 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'MERCHANT'] });

@@ -93,7 +93,7 @@ export default function FinancePage() {
         {[
           { label: isAr ? 'إجمالي COD غير مُسوَّى' : 'Unsettled COD Total', value: `${totalUnsettled.toLocaleString()} EGP`, color: '#3b82f6', icon: DollarSign },
           { label: isAr ? 'إجمالي رسوم الشحن' : 'Total Shipping Fees', value: `${totalFees.toLocaleString()} EGP`, color: '#22c55e', icon: TrendingUp },
-          { label: isAr ? 'عدد المرتشانت' : 'Merchants', value: summary.length, color: '#f59e0b', icon: Package },
+          { label: isAr ? 'عدد المرتشانت' : 'Merchants', value: summary.length, color: '#2563eb', icon: Package },
         ].map((s) => {
           const Icon = s.icon;
           return (
@@ -198,7 +198,7 @@ export default function FinancePage() {
                         <tr key={o.id} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td style={{ padding: '9px 14px', fontFamily: 'monospace', color: 'var(--primary)', fontWeight: 700 }}>{o.trackingId}</td>
                           <td style={{ padding: '9px 14px', color: 'var(--muted)' }}>{o.governorate || '—'}</td>
-                          <td style={{ padding: '9px 14px', color: '#fbbf24', fontWeight: 700 }}>{(o.codAmount || 0).toLocaleString()} EGP</td>
+                          <td style={{ padding: '9px 14px', color: '#93c5fd', fontWeight: 700 }}>{(o.codAmount || 0).toLocaleString()} EGP</td>
                           <td style={{ padding: '9px 14px', color: '#ef4444' }}>{feePerOrder} EGP</td>
                           <td style={{ padding: '9px 14px', color: '#22c55e', fontWeight: 700 }}>{((o.codAmount || 0) - feePerOrder).toLocaleString()} EGP</td>
                         </tr>

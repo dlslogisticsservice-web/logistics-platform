@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
@@ -51,4 +52,4 @@ export async function GET(request: Request) {
     console.error("Fetch admin orders error:", error);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER', 'ACCOUNTANT', 'MERCHANT'] });

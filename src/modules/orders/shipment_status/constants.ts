@@ -12,11 +12,15 @@ export type { ShipmentStatus, LegacyOrderStatus, OrderStatus };
 export const STATUS_LABELS: Record<ShipmentStatus, string> = {
   CREATED: 'Created',
   PICKUP_REQUESTED: 'Pickup Requested',
+  HANDED_TO_DRIVER: 'Handed to Driver',
+  PICKUP_CONFIRMED: 'Pickup Confirmed',
   PICKED_UP: 'Picked Up',
   IN_TRANSIT: 'In Transit',
   OUT_FOR_DELIVERY: 'Out for Delivery',
   DELIVERED: 'Delivered',
   FAILED: 'Failed',
+  FAILED_DELIVERY: 'Failed Delivery',
+  DELIVERY_REJECTED: 'Delivery Rejected',
   RETURNED: 'Returned',
 };
 
@@ -25,6 +29,8 @@ const STATUS_ALIASES: Record<string, ShipmentStatus> = {
   PENDING: 'CREATED',
   PICKUP_REQUESTED: 'PICKUP_REQUESTED',
   ASSIGNED: 'PICKUP_REQUESTED',
+  HANDED_TO_DRIVER: 'HANDED_TO_DRIVER',
+  PICKUP_CONFIRMED: 'PICKUP_CONFIRMED',
   PICKED: 'PICKED_UP',
   PICKED_UP: 'PICKED_UP',
   IN_WAREHOUSE: 'IN_TRANSIT',
@@ -32,6 +38,9 @@ const STATUS_ALIASES: Record<string, ShipmentStatus> = {
   OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
   DELIVERED: 'DELIVERED',
   FAILED: 'FAILED',
+  FAILED_DELIVERY: 'FAILED_DELIVERY',
+  DELIVERY_REJECTED: 'DELIVERY_REJECTED',
+  RETURNED_TO_WAREHOUSE: 'RETURNED',
   RETURNED: 'RETURNED',
 };
 
@@ -57,7 +66,7 @@ export function isDeliveredShipmentStatus(value: string): boolean {
 
 export function isTerminalShipmentStatus(value: string): boolean {
   const normalized = normalizeShipmentStatus(value);
-  return normalized === 'DELIVERED' || normalized === 'FAILED' || normalized === 'RETURNED';
+  return normalized === 'DELIVERED' || normalized === 'FAILED' || normalized === 'FAILED_DELIVERY' || normalized === 'DELIVERY_REJECTED' || normalized === 'RETURNED';
 }
 
 export function isAssignableShipmentStatus(value: string): boolean {

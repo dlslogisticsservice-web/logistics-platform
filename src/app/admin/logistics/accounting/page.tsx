@@ -81,7 +81,7 @@ export default function LogisticsAccountingPage() {
         <MetricCard label={t("logistics.totalIncome")} value={`EGP ${formatMoney(metrics.totalCredit)}`} />
         <MetricCard label={t("logistics.totalPayouts")} value={`EGP ${formatMoney(metrics.totalDebit)}`} accent="text-rose-600" />
         <MetricCard label={t("logistics.balance")} value={`EGP ${formatMoney(metrics.balance)}`} accent="text-emerald-600" />
-        <MetricCard label={t("logistics.pendingEntries")} value={`${metrics.pending}`} accent="text-amber-600" />
+        <MetricCard label={t("logistics.pendingEntries")} value={`${metrics.pending}`} accent="text-indigo-600" />
       </div>
 
       <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-900/10 p-4 text-sm">
@@ -123,7 +123,7 @@ export default function LogisticsAccountingPage() {
                     </td>
                     <td className="px-4 py-3 font-semibold">EGP {formatMoney(entry.amount)}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${entry.status === "PAID" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${entry.status === "PAID" ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"}`}>
                         {entry.status}
                       </span>
                     </td>

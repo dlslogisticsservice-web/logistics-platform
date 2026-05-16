@@ -88,15 +88,15 @@ export default function DLQDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
+    <div className="min-h-screen p-8" style={{ background: "var(--bg)", color: "var(--text)" }}>
       <div className="max-w-7xl mx-auto">
         <header className="flex justify-between items-center mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-              <AlertCircle className="w-8 h-8 text-red-500" />
+            <h1 className="text-3xl font-bold flex items-center gap-3" style={{ color: "var(--text)" }}>
+              <AlertCircle className="w-8 h-8" style={{ color: "var(--danger)" }} />
               Dead Letter Queue
             </h1>
-            <p className="text-gray-500">Traceable manual recovery for failed integration events</p>
+            <p style={{ color: "var(--text-muted)" }}>Traceable manual recovery for failed integration events</p>
           </div>
           <Button variant="ghost" size="sm" onClick={fetchDLQ}>
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -105,27 +105,27 @@ export default function DLQDashboard() {
         </header>
 
         {/* Table */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div className="ds-card overflow-hidden">
           <table className="w-full text-left">
-            <thead className="bg-gray-50 border-b border-gray-200">
+            <thead style={{ background: "linear-gradient(180deg, var(--surface-2), var(--surface-1))", borderBottom: "1px solid var(--border)" }}>
               <tr>
-                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Event Info</th>
-                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Last Error</th>
-                <th className="px-6 py-4 text-sm font-semibold text-gray-600">Retries</th>
-                <th className="px-6 py-4 text-sm font-semibold text-gray-600 text-right">Actions</th>
+                <th className="px-6 py-4 text-sm font-semibold" style={{ color: "var(--text-muted)" }}>Event Info</th>
+                <th className="px-6 py-4 text-sm font-semibold" style={{ color: "var(--text-muted)" }}>Last Error</th>
+                <th className="px-6 py-4 text-sm font-semibold" style={{ color: "var(--text-muted)" }}>Retries</th>
+                <th className="px-6 py-4 text-sm font-semibold text-right" style={{ color: "var(--text-muted)" }}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody style={{ borderColor: "var(--border)" }}>
               {events.map(event => (
-                <tr key={event.id} className="hover:bg-gray-50 transition-colors">
+                <tr key={event.id} className="transition-colors" style={{ borderBottom: "1px solid var(--border)" }} onMouseEnter={(e) => e.currentTarget.style.background = "var(--hover-overlay)"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
                   <td className="px-6 py-4">
-                    <div className="font-bold text-gray-900">{event.eventType}</div>
-                    <div className="text-xs text-gray-400 font-mono">{event.id}</div>
+                    <div className="font-bold" style={{ color: "var(--text)" }}>{event.eventType}</div>
+                    <div className="text-xs font-mono" style={{ color: "var(--text-muted)" }}>{event.id}</div>
                   </td>
                   <td className="px-6 py-4 max-w-sm">
-                    <div className="text-sm text-red-600 font-medium truncate">{event.errorMessage}</div>
+                    <div className="text-sm font-medium truncate" style={{ color: "var(--danger)" }}>{event.errorMessage}</div>
                   </td>
-                  <td className="px-6 py-4 text-sm text-gray-500">{event.retryCount} / 5</td>
+                  <td className="px-6 py-4 text-sm" style={{ color: "var(--text-muted)" }}>{event.retryCount} / 5</td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-1.5">
                       <Button 
@@ -163,12 +163,12 @@ export default function DLQDashboard() {
 
       {/* Modal: Event Details & History */}
       {selectedEvent && !isResolving && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl flex h-[80vh]">
+        <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50" style={{ background: "rgba(5, 5, 8, 0.72)" }}>
+          <div className="ds-modal rounded-3xl w-full max-w-4xl flex h-[80vh]">
             {/* Left: Payload */}
-            <div className="flex-1 flex flex-col border-r border-gray-100">
-              <div className="p-6 border-b flex justify-between items-center bg-gray-50">
-                <h2 className="font-bold text-gray-900">Event Details</h2>
+            <div className="flex-1 flex flex-col" style={{ borderRight: "1px solid var(--border)" }}>
+              <div className="p-6" style={{ borderBottom: "1px solid var(--border)", background: "linear-gradient(180deg, var(--surface-2), var(--surface-1))", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <h2 className="font-bold" style={{ color: "var(--text)" }}>Event Details</h2>
                 <div className="flex gap-2">
                   <Button variant="ghost" size="icon" onClick={() => setShowHistory(!showHistory)} title="Toggle history">
                     <History className="w-5 h-5" />
@@ -176,7 +176,7 @@ export default function DLQDashboard() {
                 </div>
               </div>
               <div className="p-6 flex-1 overflow-y-auto">
-                <pre className="bg-gray-900 text-green-400 p-6 rounded-2xl text-sm font-mono shadow-inner">
+                <pre className="text-sm font-mono rounded-2xl p-6 overflow-x-auto" style={{ background: "var(--bg)", color: "var(--success)", boxShadow: "inset 0 0 0 1px var(--border)" }}>
                   {JSON.stringify(
                     typeof selectedEvent.payload === 'string' ? JSON.parse(selectedEvent.payload) : selectedEvent.payload,
                     null, 2
@@ -186,23 +186,23 @@ export default function DLQDashboard() {
             </div>
 
             {/* Right: Audit Logs */}
-            <div className={`w-80 bg-gray-50 transition-all ${showHistory ? 'block' : 'hidden'}`}>
-              <div className="p-6 border-b font-bold text-gray-900">Action History</div>
-              <div className="p-4 space-y-4 overflow-y-auto h-full pb-20">
+            <div style={{ width: "320px", display: showHistory ? "block" : "none", background: "var(--surface-primary)", transition: "all 200ms ease" }}>
+              <div className="p-6 font-bold" style={{ borderBottom: "1px solid var(--border)", color: "var(--text)" }}>Action History</div>
+              <div className="p-4 space-y-4 overflow-y-auto" style={{ height: "calc(100% - 80px)", paddingBottom: "80px" }}>
                 {auditLogs.map(log => (
-                  <div key={log.id} className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                  <div key={log.id} className="ds-card p-4">
                     <div className="flex items-center gap-2 mb-2">
-                      <div className={`w-2 h-2 rounded-full ${log.action === 'RETRY_EVENT' ? 'bg-green-500' : 'bg-gray-500'}`} />
-                      <span className="text-xs font-bold uppercase tracking-tight">{log.action.replace('_', ' ')}</span>
+                      <div className="w-2 h-2 rounded-full" style={{ background: log.action === 'RETRY_EVENT' ? 'var(--success)' : 'var(--text-muted)' }} />
+                      <span className="text-xs font-bold uppercase tracking-tight" style={{ color: "var(--text)" }}>{log.action.replace('_', ' ')}</span>
                     </div>
-                    <p className="text-sm text-gray-600 italic mb-2">"{log.reason}"</p>
-                    <div className="text-[10px] text-gray-400 flex justify-between">
+                    <p className="text-sm italic mb-2" style={{ color: "var(--text-muted)" }}>"{log.reason}"</p>
+                    <div className="text-[10px] flex justify-between" style={{ color: "var(--text-muted)" }}>
                       <span>{log.adminId}</span>
                       <span>{new Date(log.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
                 ))}
-                {auditLogs.length === 0 && <div className="text-center text-gray-400 mt-10">No history found</div>}
+                {auditLogs.length === 0 && <div className="text-center mt-10" style={{ color: "var(--text-muted)" }}>No history found</div>}
               </div>
             </div>
 
@@ -216,14 +216,15 @@ export default function DLQDashboard() {
 
       {/* Modal: Resolve with Reason */}
       {isResolving && selectedEvent && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl w-full max-w-md p-8 shadow-2xl">
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Resolve Event</h2>
-            <p className="text-gray-500 mb-6 text-sm">Please provide a reason for manually resolving this failure. This will be logged for auditing.</p>
+        <div className="fixed inset-0 backdrop-blur-sm flex items-center justify-center p-4 z-50" style={{ background: "rgba(5, 5, 8, 0.72)" }}>
+          <div className="ds-modal rounded-3xl w-full max-w-md p-8">
+            <h2 className="text-2xl font-bold mb-2" style={{ color: "var(--text)" }}>Resolve Event</h2>
+            <p className="text-sm mb-6" style={{ color: "var(--text-muted)" }}>Please provide a reason for manually resolving this failure. This will be logged for auditing.</p>
             
             <textarea 
               autoFocus
-              className="w-full h-32 p-4 border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500 mb-6"
+              className="w-full h-32 p-4 rounded-2xl focus:outline-none mb-6 ds-input"
+              style={{ borderRadius: "10px", border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--text)" }}
               placeholder="e.g., Manual adjustment made in n8n, duplicate order..."
               value={resolveReason}
               onChange={(e) => setResolveReason(e.target.value)}

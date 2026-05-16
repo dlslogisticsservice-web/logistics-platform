@@ -96,7 +96,7 @@ function phaseClass(phase: 'PENDING' | 'AVAILABLE') {
   if (phase === 'AVAILABLE') {
     return 'bg-emerald-500/20 text-emerald-300';
   }
-  return 'bg-amber-500/20 text-amber-300';
+  return 'bg-indigo-500/20 text-indigo-300';
 }
 
 function KpiCard(props: {

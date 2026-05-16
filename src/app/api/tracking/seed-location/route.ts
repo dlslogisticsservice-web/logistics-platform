@@ -14,9 +14,12 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { emitDriverLocationUpdate } from '@/lib/realtime/driverLocationEmitter';
 
+const DEV_SEED_ROUTES_ENABLED =
+  process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEV_SEED_ROUTES === 'true';
+
 export async function POST(request: Request) {
-  if (process.env.NODE_ENV === 'production') {
-    return NextResponse.json({ error: 'Not available in production' }, { status: 403 });
+  if (!DEV_SEED_ROUTES_ENABLED) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
   try {
@@ -33,7 +36,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'No drivers in database' }, { status: 404 });
       }
       driverId = first.id;
-      console.log(`[seed-location] Using first driver: ${first.name} (${first.id})`);
     }
 
     const [location] = await prisma.$transaction([
@@ -59,8 +61,8 @@ export async function POST(request: Request) {
 
 // GET — list all current DriverLocation rows (for quick verification)
 export async function GET() {
-  if (process.env.NODE_ENV === 'production') {
-    return NextResponse.json({ error: 'Not available in production' }, { status: 403 });
+  if (!DEV_SEED_ROUTES_ENABLED) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
   try {

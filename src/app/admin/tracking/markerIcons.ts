@@ -43,7 +43,7 @@ function orderTone(status: string): string {
     case 'OUT_FOR_DELIVERY':
       return '#0f766e';
     default:
-      return '#f97316';
+      return '#2563eb';
   }
 }
 

@@ -6,8 +6,9 @@ import { OrderService } from '@/services/order.service';
 import prisma from '@/lib/prisma';
 import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
 import { checkOrderLimit, LimitError } from '@/lib/billing/limits';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
   try {
     const body = await request.json();
     console.log("[Orders] ORDER PAYLOAD RECEIVED:", JSON.stringify(body, null, 2));
@@ -16,9 +17,11 @@ export async function POST(request: Request) {
     console.log('[Orders] Incoming merchantId:', incomingMerchantId || '(empty)');
 
     // Dynamically resolve organization from DB (Production-ready)
-    const org = tenantContext.organizationId
-      ? await prisma.organization.findUnique({ where: { id: tenantContext.organizationId } })
-      : await prisma.organization.findFirst();
+    if (!tenantContext.organizationId) {
+      return NextResponse.json({ success: false, message: 'Organization context not found' }, { status: 401 });
+    }
+
+    const org = await prisma.organization.findUnique({ where: { id: tenantContext.organizationId } });
 
     if (!org) {
       console.warn("[Orders] Cannot create order: Missing organization or merchant.");
@@ -109,9 +112,9 @@ export async function POST(request: Request) {
       error: error.toString(),
     }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'MERCHANT'] });
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const tenantContext = await getTenantContext(request);
@@ -202,4 +205,4 @@ export async function GET(request: Request) {
     console.error("[Tracking] CRITICAL ERROR IN GET /api/orders:", error);
     return NextResponse.json({ success: true, data: [] }, { status: 200 }); // Safe default
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER', 'ACCOUNTANT', 'MERCHANT'] });

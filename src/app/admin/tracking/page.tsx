@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { connectSocket, onSocketStatus } from '@/lib/socket/client';
+import { subscribeWorkflowSync } from '@/lib/runtime-sync';
 import markerStyles from './tracking-markers.module.css';
 import { createDriverIcon, createOrderIcon, headingBetween } from './markerIcons';
 import { useTranslation } from '@/components/I18nContext';
@@ -133,13 +134,13 @@ function isValidLatLng(lat: unknown, lng: unknown): lat is number {
 function getStatusTone(status: string): string {
   switch (status) {
     case 'DELIVERED':
-      return 'text-slate-500 bg-slate-100';
+      return 'text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-950/40';
     case 'IN_TRANSIT':
     case 'PICKED_UP':
     case 'OUT_FOR_DELIVERY':
-      return 'text-teal-700 bg-teal-100';
+      return 'text-teal-700 bg-teal-100 dark:text-teal-400 dark:bg-teal-950/40';
     default:
-      return 'text-orange-700 bg-orange-100';
+      return 'text-indigo-700 bg-indigo-100 dark:text-indigo-400 dark:bg-indigo-950/40';
   }
 }
 
@@ -184,7 +185,7 @@ function getStopLegendDotClass(key: 'deliveryStops' | 'inTransit' | 'delivered')
     case 'delivered':
       return 'bg-[#94a3b8]';
     default:
-      return 'bg-[#f97316]';
+      return 'bg-[#2563eb]';
   }
 }
 
@@ -374,6 +375,7 @@ export default function TrackingPage() {
   const animationFrameByDriverRef = useRef<Record<string, number | null>>({});
   const headingByDriverRef = useRef<Record<string, number>>({});
   const lastStateSyncAtRef = useRef(0);
+  const trackingAuthBlockedRef = useRef(false);
 
   const [drivers, setDrivers] = useState<TrackingDriver[]>([]);
   const [routeSummaries, setRouteSummaries] = useState<Record<string, DriverRouteSummary>>({});
@@ -516,8 +518,18 @@ export default function TrackingPage() {
   }, []);
 
   const fetchTrackingData = useCallback(async () => {
+    if (trackingAuthBlockedRef.current) {
+      return;
+    }
+
     try {
-      const res = await fetch('/api/tracking', { cache: 'no-store' });
+      const res = await fetch('/api/tracking', { cache: 'no-store', credentials: 'same-origin' });
+      if (res.status === 401 || res.status === 403) {
+        trackingAuthBlockedRef.current = true;
+        setError('Tracking access requires a valid session.');
+        setMapDataInvalid(true);
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
 
@@ -553,6 +565,15 @@ export default function TrackingPage() {
 
   useEffect(() => {
     void fetchTrackingData();
+  }, [fetchTrackingData]);
+
+  useEffect(() => {
+    return subscribeWorkflowSync(() => {
+      if (trackingAuthBlockedRef.current) {
+        return;
+      }
+      void fetchTrackingData();
+    });
   }, [fetchTrackingData]);
 
   useEffect(() => {
@@ -631,11 +652,15 @@ export default function TrackingPage() {
   }, [animateMarkerTo]);
 
   useEffect(() => {
-    if (socketConnected) {
+    if (socketConnected || trackingAuthBlockedRef.current) {
       return;
     }
 
     const interval = setInterval(() => {
+      if (trackingAuthBlockedRef.current) {
+        clearInterval(interval);
+        return;
+      }
       void fetchTrackingData();
     }, 5000);
 
@@ -1065,7 +1090,7 @@ export default function TrackingPage() {
       )}
 
       {(mapDataInvalid || !Array.isArray(drivers)) && (
-        <div className="px-5 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-sm font-medium shrink-0">
+        <div className="px-5 py-2 bg-indigo-50 dark:bg-indigo-950/30 border-b border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-sm font-medium shrink-0">
           {t('tracking.loadingMap')}
         </div>
       )}
@@ -1092,15 +1117,15 @@ export default function TrackingPage() {
             {loading && (
               <div className="space-y-4 animate-pulse">
                 {Array.from({ length: 3 }).map((_, idx) => (
-                  <div key={`skeleton-${idx}`} className="rounded-2xl border border-[#2A303A] p-4">
-                    <div className="h-4 w-32 rounded bg-slate-700/70" />
-                    <div className="h-3 w-24 rounded bg-slate-700/50 mt-2" />
+                  <div key={`skeleton-${idx}`} className="rounded-2xl border border-[var(--border)] p-4">
+                    <div className="h-4 w-32 rounded ds-shimmer" />
+                    <div className="h-3 w-24 rounded ds-shimmer mt-2" />
                     <div className="grid grid-cols-3 gap-2 mt-4">
-                      <div className="h-12 rounded-xl bg-slate-700/50" />
-                      <div className="h-12 rounded-xl bg-slate-700/50" />
-                      <div className="h-12 rounded-xl bg-slate-700/50" />
+                      <div className="h-12 rounded-xl ds-shimmer" />
+                      <div className="h-12 rounded-xl ds-shimmer" />
+                      <div className="h-12 rounded-xl ds-shimmer" />
                     </div>
-                    <div className="h-24 rounded-xl bg-slate-700/40 mt-4" />
+                    <div className="h-24 rounded-xl ds-shimmer mt-4" />
                   </div>
                 ))}
               </div>
@@ -1124,8 +1149,8 @@ export default function TrackingPage() {
               const expanded = isDriverExpanded(driver.id);
 
               return (
-                <section key={driver.id} className={`rounded-2xl overflow-hidden shadow-sm ds-fade border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_rgba(15,23,42,0.22)] ${isHighlighted ? 'border-[#EFFF3A] shadow-[0_0_0_1px_rgba(239,255,58,0.24)]' : 'border-[#2A303A]'}`}>
-                  <div className={`px-4 py-3 border-b transition-colors duration-200`} style={{background: isHighlighted ? 'color-mix(in srgb, #efff3a 12%, var(--card))' : 'var(--bg)', borderColor: isHighlighted ? '#4d5227' : 'var(--border)'}}>
+                <section key={driver.id} className={`rounded-2xl overflow-hidden shadow-sm ds-fade border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_rgba(15,23,42,0.22)] ${isHighlighted ? 'border-[#3b82f6] shadow-[0_0_0_1px_rgba(59,130,246,0.24)]' : 'border-[#2A303A]'}`}>
+                  <div className={`px-4 py-3 border-b transition-colors duration-200`} style={{background: isHighlighted ? 'color-mix(in srgb, #3b82f6 12%, var(--card))' : 'var(--bg)', borderColor: isHighlighted ? '#1e40af' : 'var(--border)'}}>
                     <div className="flex items-start justify-between gap-3">
                       <button
                         type="button"
@@ -1147,7 +1172,7 @@ export default function TrackingPage() {
                         <button
                           type="button"
                           onClick={() => setDriverExpanded(driver.id, !expanded)}
-                          className="w-8 h-8 rounded-lg border border-[#3a434f] text-[#cbd5e1] hover:text-white hover:border-[#EFFF3A] hover:bg-[#1f2732] transition-all duration-200"
+                          className="w-8 h-8 rounded-lg border border-[#3a434f] text-[#cbd5e1] hover:text-white hover:border-[#3b82f6] hover:bg-[#1f2732] transition-all duration-200"
                           aria-label={expanded ? t('tracking.collapse') : t('tracking.expand')}
                           title={expanded ? t('tracking.collapse') : t('tracking.expand')}
                         >
@@ -1185,7 +1210,7 @@ export default function TrackingPage() {
                     )}
 
                     {invalidOrders.length > 0 && (
-                      <div className="mt-3 inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-1 text-[11px] font-bold">
+                      <div className="mt-3 inline-flex items-center rounded-full bg-indigo-100 text-indigo-800 px-2.5 py-1 text-[11px] font-bold">
                         {invalidOrders.length} {t('tracking.ordersNeedCoordinates')}
                       </div>
                     )}
@@ -1217,12 +1242,12 @@ export default function TrackingPage() {
                             <tr
                               key={order.id}
                               onClick={() => focusOrder(driver.id, order.id, order.displayLat, order.displayLng)}
-                              className={`cursor-pointer border-t transition-all duration-200 hover:bg-[color-mix(in_srgb,#f97316_12%,var(--bg))]`}
-                              style={{borderColor:'var(--border)',background: isSelected ? 'color-mix(in srgb, #f97316 15%, var(--bg))' : 'transparent'}}
+                              className={`cursor-pointer border-t transition-all duration-200 hover:bg-[color-mix(in_srgb,#2563eb_12%,var(--bg))]`}
+                              style={{borderColor:'var(--border)',background: isSelected ? 'color-mix(in srgb, #2563eb 15%, var(--bg))' : 'transparent'}}
                             >
                               <td className={`px-4 py-3 align-top ${isArabic ? 'text-right' : 'text-left'}`}>
                                 <div className={`w-8 h-8 rounded-full text-white font-black text-xs flex items-center justify-center shadow-sm ${
-                                  isCompleted ? 'bg-slate-400' : isSelected ? 'bg-orange-600 ring-2 ring-orange-200' : 'bg-orange-500'
+                                  isCompleted ? 'bg-slate-400' : isSelected ? 'bg-indigo-600 ring-2 ring-indigo-200' : 'bg-indigo-500'
                                 }`}>
                                   {order.stopNumber}
                                 </div>
@@ -1242,21 +1267,21 @@ export default function TrackingPage() {
                         })}
 
                         {invalidOrders.map((order) => (
-                          <tr key={`invalid-${order.id}`} className="border-t" style={{borderColor:'var(--border)',background:'color-mix(in srgb, #f59e0b 10%, var(--bg))'}}>
+                          <tr key={`invalid-${order.id}`} className="border-t" style={{borderColor:'var(--border)',background:'color-mix(in srgb, #2563eb 10%, var(--bg))'}}>
                             <td className={`px-4 py-3 align-top ${isArabic ? 'text-right' : 'text-left'}`}>
-                              <div className="w-8 h-8 rounded-full bg-amber-500 text-white font-black text-[10px] flex items-center justify-center shadow-sm">
+                              <div className="w-8 h-8 rounded-full bg-indigo-500 text-white font-black text-[10px] flex items-center justify-center shadow-sm">
                                 !
                               </div>
                             </td>
                             <td className={`px-4 py-3 align-top ${isArabic ? 'text-right' : 'text-left'}`}>
                               <div className="font-semibold" style={{color:'var(--text)'}}>{order.customerName}</div>
                               <div className="text-xs mt-0.5" style={{color:'var(--text-muted)'}}>{order.trackingId}</div>
-                              <div className="text-xs text-amber-700 mt-1 font-medium">
+                              <div className="text-xs text-indigo-700 mt-1 font-medium">
                                 {order.reasonKey === 'missing' ? t('tracking.reason.missingCoordinates') : t('tracking.reason.invalidCoordinates')}
                               </div>
                             </td>
                             <td className={`px-4 py-3 align-top ${isArabic ? 'text-right' : 'text-left'}`}>
-                              <span className="inline-flex rounded-full px-2 py-1 text-[11px] font-bold bg-amber-100 text-amber-800">
+                              <span className="inline-flex rounded-full px-2 py-1 text-[11px] font-bold bg-indigo-100 text-indigo-800">
                                 {t('tracking.needsCoords')}
                               </span>
                             </td>

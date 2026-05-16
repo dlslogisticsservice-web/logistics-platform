@@ -81,6 +81,22 @@ export function OrgProvider({ children }: { children: React.ReactNode }) {
 
   const resolveOrganizations = async () => {
     try {
+      const response = await fetch('/api/tenant/bootstrap', { cache: 'no-store' });
+      if (response.ok) {
+        const payload = await response.json();
+        const mapped = mapApiOrganization(payload?.data);
+        if (mapped) {
+          return {
+            organizations: [mapped],
+            statusMessage: null,
+          };
+        }
+      }
+    } catch {
+      // fall through to the admin tenant list and then static fallback
+    }
+
+    try {
       const response = await fetch('/api/admin/tenants', { cache: 'no-store' });
       if (response.ok) {
         const payload = await response.json();
@@ -89,22 +105,6 @@ export function OrgProvider({ children }: { children: React.ReactNode }) {
         if (mapped.length > 0) {
           return {
             organizations: mapped,
-            statusMessage: null,
-          };
-        }
-      }
-    } catch {
-      // fall through to tenant bootstrap and then static fallback
-    }
-
-    try {
-      const response = await fetch('/api/tenant/bootstrap', { cache: 'no-store' });
-      if (response.ok) {
-        const payload = await response.json();
-        const mapped = mapApiOrganization(payload?.data);
-        if (mapped) {
-          return {
-            organizations: [mapped],
             statusMessage: null,
           };
         }

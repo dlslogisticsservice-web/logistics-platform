@@ -64,6 +64,10 @@ export function assertOwnership(
   resource: { tenantId?: string | null; organizationId?: string | null },
   ctx: AuthContext
 ): void {
+  if (!ctx?.session?.user) {
+    throw Object.assign(new Error('Unauthorized'), { _statusCode: 401 });
+  }
+
   // Super admins bypass ownership check (they operate cross-tenant by design)
   if (ctx.session.user.role === 'SUPER_ADMIN') return;
 

@@ -1,5 +1,5 @@
 ﻿"use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { TrendingUp, Package, Truck, DollarSign, CheckCircle, XCircle, RefreshCw, Activity } from "lucide-react";
 export default function AnalyticsDashboard() {
   const [stats, setStats] = useState({total:0,delivered:0,failed:0,active:0,pending:0,totalCOD:0,collectedCOD:0,successRate:0});
@@ -8,11 +8,22 @@ export default function AnalyticsDashboard() {
   const [merchants, setMerchants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<7|30|90>(30);
-  useEffect(() => { fetchAll(); }, [period]);
-  async function fetchAll() {
-    setLoading(true);
+  const mountedRef = useRef(false);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+  const fetchRequestIdRef = useRef(0);
+
+  const fetchAll = useCallback(async () => {
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+    const requestId = ++fetchRequestIdRef.current;
+
+    if (mountedRef.current) {
+      setLoading(true);
+    }
+
     try {
-      const r=await fetch(`/api/orders?limit=1000`); const d=await r.json();
+      const r=await fetch(`/api/orders?limit=1000`, { signal: controller.signal }); const d=await r.json();
       const all:any[]=d.data||d.orders||[];
       const cutoff=new Date(); cutoff.setDate(cutoff.getDate()-period);
       const f=all.filter(o=>new Date(o.createdAt)>=cutoff);
@@ -29,13 +40,52 @@ export default function AnalyticsDashboard() {
       const step=period<=30?1:3;
       setChartDays(Object.entries(dayMap).filter((_,i)=>i%step===0).map(([date,v])=>({date,label:new Date(date).toLocaleDateString("en-GB",{day:"numeric",month:"short"}),orders:v.o,delivered:v.d,cod:v.c})));
       const dm:Record<string,any>={};
-      f.forEach((o:any)=>{const id=o.driverId||o.driver?.id;if(!id)return;const n=o.driverName||o.driver?.name||"Unknown";if(!dm[id])dm[id]={name:n,del:0,fail:0,cod:0};if(o.status==="DELIVERED"){dm[id].del++;dm[id].cod+=o.codAmount||0;}if(o.status==="FAILED")dm[id].fail++;});
+      f.forEach((o:any)=>{const id=o.driverId||o.driver?.id;if(!id)return;const n=o.driver?.name||o.driverName||String(id);if(!dm[id])dm[id]={name:n,del:0,fail:0,cod:0};if(o.status==="DELIVERED"){dm[id].del++;dm[id].cod+=o.codAmount||0;}if(o.status==="FAILED")dm[id].fail++;});
       setDrivers(Object.values(dm).map(d=>({...d,rate:(d.del+d.fail)>0?Math.round(d.del/(d.del+d.fail)*100):0})).sort((a:any,b:any)=>b.del-a.del).slice(0,8));
       const mm:Record<string,any>={};
       f.forEach((o:any)=>{const id=o.merchantId||"x";const n=o.merchantName||o.merchant?.name||"Unknown";if(!mm[id])mm[id]={name:n,orders:0,del:0,rev:0};mm[id].orders++;if(o.status==="DELIVERED"){mm[id].del++;mm[id].rev+=o.codAmount||0;}});
+      if (!mountedRef.current || requestId !== fetchRequestIdRef.current) {
+        return;
+      }
+
       setMerchants(Object.values(mm).sort((a:any,b:any)=>b.orders-a.orders).slice(0,8));
-    } catch(e){console.error(e);} finally{setLoading(false);}
-  }
+    } catch (e: any) {
+      if (e?.name !== 'AbortError') {
+        console.error(e);
+      }
+    } finally {
+      if (mountedRef.current && requestId === fetchRequestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [period]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      fetchAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    void fetchAll();
+
+    const onFocus = () => {
+      void fetchAll();
+    };
+
+    const interval = window.setInterval(() => {
+      void fetchAll();
+    }, 30000);
+
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [fetchAll]);
   const maxO=Math.max(...chartDays.map(d=>d.orders),1);
   return (
     <div style={{maxWidth:1300,margin:"0 auto"}}>
@@ -50,7 +100,7 @@ export default function AnalyticsDashboard() {
         </div>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))",gap:12,marginBottom:20}}>
-        {[{label:"Total Orders",value:stats.total,color:"#3b82f6",icon:Package,sub:`${period}d`},{label:"Delivered",value:stats.delivered,color:"#22c55e",icon:CheckCircle,sub:`${stats.successRate}%`},{label:"Failed",value:stats.failed,color:"#ef4444",icon:XCircle,sub:`${stats.total>0?Math.round(stats.failed/stats.total*100):0}%`},{label:"Active",value:stats.active,color:"#f59e0b",icon:Truck,sub:"in transit"},{label:"COD Collected",value:`${(stats.collectedCOD/1000).toFixed(1)}K`,color:"#10b981",icon:DollarSign,sub:"EGP"},{label:"Total COD",value:`${(stats.totalCOD/1000).toFixed(1)}K`,color:"#8b5cf6",icon:TrendingUp,sub:"EGP expected"}].map(k=>{ const Icon=k.icon; return (
+        {[{label:"Total Orders",value:stats.total,color:"#3b82f6",icon:Package,sub:`${period}d`},{label:"Delivered",value:stats.delivered,color:"#22c55e",icon:CheckCircle,sub:`${stats.successRate}%`},{label:"Failed",value:stats.failed,color:"#ef4444",icon:XCircle,sub:`${stats.total>0?Math.round(stats.failed/stats.total*100):0}%`},{label:"Active",value:stats.active,color:"#2563eb",icon:Truck,sub:"in transit"},{label:"COD Collected",value:`${(stats.collectedCOD/1000).toFixed(1)}K`,color:"#10b981",icon:DollarSign,sub:"EGP"},{label:"Total COD",value:`${(stats.totalCOD/1000).toFixed(1)}K`,color:"#8b5cf6",icon:TrendingUp,sub:"EGP expected"}].map(k=>{ const Icon=k.icon; return (
           <div key={k.label} style={{background:"var(--card)",border:"1px solid var(--border)",borderRadius:16,padding:"16px 18px",position:"relative",overflow:"hidden"}}>
             <div style={{position:"absolute",top:0,right:0,width:50,height:50,borderRadius:"0 0 0 50px",background:k.color+"18"}} />
             <div style={{display:"flex",justifyContent:"space-between",marginBottom:10}}><p style={{margin:0,color:"var(--muted)",fontSize:12,fontWeight:600}}>{k.label}</p><Icon size={18} color={k.color} /></div>
@@ -87,16 +137,16 @@ export default function AnalyticsDashboard() {
               <p style={{margin:0,fontSize:10,color:"var(--muted)"}}>Success</p>
             </div>
           </div>
-          {[{l:"Delivered",v:stats.delivered,c:"#22c55e"},{l:"Failed",v:stats.failed,c:"#ef4444"},{l:"Active",v:stats.active,c:"#f59e0b"},{l:"Pending",v:stats.pending,c:"#64748b"}].map(s=>(<div key={s.l} style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><div style={{display:"flex",alignItems:"center",gap:6}}><div style={{width:8,height:8,borderRadius:"50%",background:s.c}} /><span style={{fontSize:12,color:"var(--muted)"}}>{s.l}</span></div><span style={{fontSize:12,fontWeight:700,color:s.c}}>{s.v}</span></div>))}
+          {[{l:"Delivered",v:stats.delivered,c:"#22c55e"},{l:"Failed",v:stats.failed,c:"#ef4444"},{l:"Active",v:stats.active,c:"#2563eb"},{l:"Pending",v:stats.pending,c:"#64748b"}].map(s=>(<div key={s.l} style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><div style={{display:"flex",alignItems:"center",gap:6}}><div style={{width:8,height:8,borderRadius:"50%",background:s.c}} /><span style={{fontSize:12,color:"var(--muted)"}}>{s.l}</span></div><span style={{fontSize:12,fontWeight:700,color:s.c}}>{s.v}</span></div>))}
         </div>
       </div>
       <div style={{background:"var(--card)",border:"1px solid var(--border)",borderRadius:20,padding:20,marginBottom:16}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
           <h2 style={{margin:0,fontSize:15,fontWeight:800,color:"var(--text)"}}>Daily COD Collection</h2>
-          <span style={{color:"#fbbf24",fontWeight:800}}>{stats.collectedCOD.toLocaleString()} EGP total</span>
+          <span style={{color:"#93c5fd",fontWeight:800}}>{stats.collectedCOD.toLocaleString()} EGP total</span>
         </div>
         <div style={{height:80,display:"flex",alignItems:"flex-end",gap:2}}>
-          {chartDays.map(d=>{ const mx=Math.max(...chartDays.map(x=>x.cod),1); return (<div key={d.date} style={{flex:1,minWidth:3}} title={`${d.label}: ${d.cod.toLocaleString()} EGP`}><div style={{background:`#fbbf24${d.cod>0?"bb":"15"}`,borderRadius:"2px 2px 0 0",height:`${Math.max((d.cod/mx)*70,d.cod>0?4:2)}px`}} /></div>);})}
+          {chartDays.map(d=>{ const mx=Math.max(...chartDays.map(x=>x.cod),1); return (<div key={d.date} style={{flex:1,minWidth:3}} title={`${d.label}: ${d.cod.toLocaleString()} EGP`}><div style={{background:`#60a5fa${d.cod>0?"bb":"15"}`,borderRadius:"2px 2px 0 0",height:`${Math.max((d.cod/mx)*70,d.cod>0?4:2)}px`}} /></div>);})}
         </div>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
@@ -104,8 +154,8 @@ export default function AnalyticsDashboard() {
           <div style={{padding:"14px 18px",borderBottom:"1px solid var(--border)"}}><h2 style={{margin:0,fontSize:14,fontWeight:800,color:"var(--text)"}}>Top Drivers</h2></div>
           {loading?<div style={{padding:24,textAlign:"center",color:"var(--muted)"}}>Loading...</div>:drivers.length===0?<div style={{padding:24,textAlign:"center",color:"var(--muted)"}}>No data</div>:drivers.map((d,i)=>(
             <div key={i} style={{padding:"10px 16px",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",gap:10}}>
-              <div style={{width:28,height:28,borderRadius:"50%",background:i===0?"#fbbf24":i===1?"#94a3b8":i===2?"#cd7c2f":"var(--border)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:i<3?"#fff":"var(--muted)",flexShrink:0}}>{i<3?["🥇","🥈","🥉"][i]:i+1}</div>
-              <div style={{flex:1}}><p style={{margin:0,fontWeight:700,fontSize:13,color:"var(--text)"}}>{d.name}</p><div style={{height:4,background:"var(--border)",borderRadius:2,marginTop:4,overflow:"hidden"}}><div style={{height:"100%",width:`${d.rate}%`,background:d.rate>=80?"#22c55e":d.rate>=60?"#f59e0b":"#ef4444",borderRadius:2}} /></div></div>
+              <div style={{width:28,height:28,borderRadius:"50%",background:i===0?"#2563eb":i===1?"#94a3b8":i===2?"#7c3aed":"var(--border)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:i<3?"#fff":"var(--muted)",flexShrink:0}}>{i<3?["🥇","🥈","🥉"][i]:i+1}</div>
+              <div style={{flex:1}}><p style={{margin:0,fontWeight:700,fontSize:13,color:"var(--text)"}}>{d.name}</p><div style={{height:4,background:"var(--border)",borderRadius:2,marginTop:4,overflow:"hidden"}}><div style={{height:"100%",width:`${d.rate}%`,background:d.rate>=80?"#22c55e":d.rate>=60?"#6366f1":"#ef4444",borderRadius:2}} /></div></div>
               <div style={{textAlign:"right",flexShrink:0}}><p style={{margin:0,fontWeight:800,color:"#22c55e",fontSize:13}}>{d.del}</p><p style={{margin:0,color:"var(--muted)",fontSize:10}}>{d.rate}%</p></div>
             </div>
           ))}
@@ -116,7 +166,7 @@ export default function AnalyticsDashboard() {
             <div key={i} style={{padding:"10px 16px",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",gap:10}}>
               <div style={{width:32,height:32,borderRadius:10,background:"var(--primary)20",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:900,color:"var(--primary)",flexShrink:0}}>{m.name.charAt(0).toUpperCase()}</div>
               <div style={{flex:1}}><p style={{margin:0,fontWeight:700,fontSize:13,color:"var(--text)"}}>{m.name}</p><p style={{margin:"2px 0 0",color:"var(--muted)",fontSize:11}}>{m.orders} orders</p></div>
-              <div style={{textAlign:"right",flexShrink:0}}><p style={{margin:0,fontWeight:800,color:"#fbbf24",fontSize:12}}>{m.rev.toLocaleString()}</p><p style={{margin:0,color:"var(--muted)",fontSize:10}}>EGP</p></div>
+              <div style={{textAlign:"right",flexShrink:0}}><p style={{margin:0,fontWeight:800,color:"#93c5fd",fontSize:12}}>{m.rev.toLocaleString()}</p><p style={{margin:0,color:"var(--muted)",fontSize:10}}>EGP</p></div>
             </div>
           ))}
         </div>

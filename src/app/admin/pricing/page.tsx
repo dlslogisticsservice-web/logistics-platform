@@ -44,7 +44,7 @@ const DEFAULT_TIERS = [
 const ZONE_STYLES: Record<string, { label: string; bg: string; text: string }> = {
   cairo:  { label: 'Cairo Zone',   bg: 'bg-green-900/40',  text: 'text-green-400'  },
   delta:  { label: 'Delta Zone',   bg: 'bg-blue-900/40',   text: 'text-blue-400'   },
-  upper:  { label: 'Upper Egypt',  bg: 'bg-orange-900/40', text: 'text-orange-400' },
+  upper:  { label: 'Upper Egypt',  bg: 'bg-indigo-900/40', text: 'text-indigo-400' },
   remote: { label: 'Remote',       bg: 'bg-red-900/40',    text: 'text-red-400'    },
 };
 
@@ -291,9 +291,9 @@ export default function PricingPage() {
             </div>
 
             {override.value > 30 && override.active && (
-              <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-900/30 border border-amber-700">
-                <AlertTriangle size={16} className="text-amber-400 shrink-0" />
-                <p className="text-sm text-amber-300 font-medium">⚠️ High discount applied — this will significantly reduce revenue.</p>
+              <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-indigo-900/30 border border-indigo-700">
+                <AlertTriangle size={16} className="text-indigo-400 shrink-0" />
+                <p className="text-sm text-indigo-300 font-medium">⚠️ High discount applied — this will significantly reduce revenue.</p>
               </div>
             )}
 
@@ -360,7 +360,7 @@ export default function PricingPage() {
                       </td>
                       <td className="px-4 py-3 text-center font-mono text-white">{base} EGP</td>
                       <td className="px-4 py-3 text-center font-mono text-blue-400">{afterTier} EGP</td>
-                      <td className="px-4 py-3 text-center font-mono text-orange-400">{override.active ? `${afterTier} → ${afterOvr}` : '—'}</td>
+                      <td className="px-4 py-3 text-center font-mono text-indigo-400">{override.active ? `${afterTier} → ${afterOvr}` : '—'}</td>
                       <td className="px-4 py-3 text-center font-mono font-black text-green-400 text-base">{afterOvr} EGP</td>
                     </tr>
                   );

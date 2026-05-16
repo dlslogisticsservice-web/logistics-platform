@@ -41,7 +41,7 @@
   border-radius: 9999px;
   border: 2px solid #ffffff;
   background: var(--marker-color, #3b82f6);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker-color, #3b82f6) 35%, #efff3a), 0 10px 18px rgba(15, 23, 42, 0.3);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker-color, #3b82f6) 35%, #8b5cf6), 0 10px 18px rgba(15, 23, 42, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -56,7 +56,7 @@
   position: absolute;
   inset: -5px;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--marker-color, #3b82f6) 50%, #efff3a);
+  border: 1px solid color-mix(in srgb, var(--marker-color, #3b82f6) 50%, #8b5cf6);
   opacity: 0;
   animation: ripple 2.2s ease-out infinite;
 }
@@ -85,8 +85,8 @@
   height: 42px;
   border-radius: 14px;
   border: 2px solid #ffffff;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--order-color, #f97316) 90%, #ffffff), var(--order-color, #f97316));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--order-color, #f97316) 30%, #efff3a), 0 12px 20px rgba(15, 23, 42, 0.28);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--order-color, #2563eb) 90%, #ffffff), var(--order-color, #2563eb));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--order-color, #2563eb) 30%, #8b5cf6), 0 12px 20px rgba(15, 23, 42, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -96,7 +96,7 @@
 
 :global(.order-marker.is-selected) {
   transform: translate(-50%, -100%) scale(1.08);
-  box-shadow: 0 0 0 4px #0f172a33, 0 0 18px #efff3a66, 0 12px 24px rgba(15, 23, 42, 0.3);
+  box-shadow: 0 0 0 4px #0f172a33, 0 0 18px #60a5fa66, 0 12px 24px rgba(15, 23, 42, 0.3);
 }
 
 :global(.order-marker.is-dimmed) {
@@ -168,7 +168,7 @@
 }
 
 :global(.smart-cluster.cluster-order .cluster-bubble) {
-  background: linear-gradient(180deg, #f97316, #ea580c);
+  background: linear-gradient(180deg, #2563eb, #1d4ed8);
 }
 
 :global(.smart-cluster.cluster-stop .cluster-bubble) {
@@ -177,10 +177,10 @@
 
 @keyframes markerPulse {
   0%, 100% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker-color, #3b82f6) 35%, #efff3a), 0 10px 18px rgba(15, 23, 42, 0.3);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker-color, #3b82f6) 35%, #8b5cf6), 0 10px 18px rgba(15, 23, 42, 0.3);
   }
   50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--marker-color, #3b82f6) 40%, #efff3a), 0 12px 22px rgba(15, 23, 42, 0.34);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--marker-color, #3b82f6) 40%, #8b5cf6), 0 12px 22px rgba(15, 23, 42, 0.34);
   }
 }
 

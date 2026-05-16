@@ -5,9 +5,10 @@
  */
 
 import { NextResponse } from 'next/server';
-import { getTenantContext } from '@/lib/tenant/context';
+import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
 import prisma from '@/lib/prisma';
 import { normalizeWarehouseStatus, WAREHOUSE_STATUS_LABELS } from '@/lib/warehouse/lifecycle';
+import { isReadyQueueDeliveryStatus, isTerminalDeliveryStatus } from '@/lib/warehouse/visibility';
 
 export async function GET(
   request: Request,
@@ -49,10 +50,10 @@ export async function GET(
     // Get count of orders by warehouse status
     const orders = await prisma.order.findMany({
       where: {
-        warehouseId: warehouseId,
-        organizationId: tenantContext.organizationId,
+        warehouseId,
+        ...tenantScopeWhere(tenantContext),
       },
-      select: { warehouseStatus: true },
+      select: { warehouseStatus: true, status: true },
     });
 
     // Build counters grouped by status
@@ -67,7 +68,14 @@ export async function GET(
     const statusCounts: Record<string, number> = {};
 
     orders.forEach((order) => {
+      // FIX: Exclude terminal delivery-state orders from ALL warehouse counters.
+      if (isTerminalDeliveryStatus(order.status)) {
+        return;
+      }
       const normalized = normalizeWarehouseStatus(order.warehouseStatus || 'PENDING_RECEIPT');
+      if (normalized === 'READY_FOR_DISPATCH' && !isReadyQueueDeliveryStatus(order.status)) {
+        return;
+      }
       statusCounts[normalized] = (statusCounts[normalized] || 0) + 1;
     });
 

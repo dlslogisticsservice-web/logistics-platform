@@ -1,6 +1,21 @@
 import { cookies } from 'next/headers';
+import { verifySession } from './session';
 
-type AppRole = 'SUPER_ADMIN' | 'ADMIN' | 'DISPATCHER' | 'DRIVER' | 'MERCHANT';
+export type AppRole =
+  | 'SUPER_ADMIN'
+  | 'ORG_ADMIN'
+  | 'WAREHOUSE_MANAGER'
+  | 'DISPATCHER'
+  | 'ACCOUNTANT'
+  | 'DRIVER'
+  | 'MERCHANT'
+  | 'ADMIN'
+  | 'MERCHANT_ADMIN';
+
+const ROLE_ALIASES: Record<string, Exclude<AppRole, 'ADMIN' | 'MERCHANT_ADMIN'>> = {
+  ADMIN: 'ORG_ADMIN',
+  MERCHANT_ADMIN: 'ORG_ADMIN',
+};
 
 type AuthUser = {
   id?: string;
@@ -44,16 +59,25 @@ function resolveTenantId(value: { tenantId?: unknown; organizationId?: unknown; 
   return parseString(value.tenantId) ?? parseString(value.organizationId) ?? parseString(value.orgId) ?? null;
 }
 
-function decodeSessionToken(sessionToken: string): Record<string, unknown> | null {
-  try {
-    const normalized = sessionToken.replace(/-/g, '+').replace(/_/g, '/');
-    const padding = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
-    const json = Buffer.from(`${normalized}${padding}`, 'base64').toString('utf-8');
-    const parsed = JSON.parse(json) as Record<string, unknown>;
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
+export function normalizeAppRole(role: unknown): AppRole | null {
+  const value = parseString(role);
+  if (!value) return null;
+
+  if (value in ROLE_ALIASES) {
+    return ROLE_ALIASES[value];
   }
+
+  return (
+    value === 'SUPER_ADMIN' ||
+    value === 'ORG_ADMIN' ||
+    value === 'WAREHOUSE_MANAGER' ||
+    value === 'DISPATCHER' ||
+    value === 'ACCOUNTANT' ||
+    value === 'DRIVER' ||
+    value === 'MERCHANT'
+      ? value
+      : null
+  ) as AppRole | null;
 }
 
 /**
@@ -67,7 +91,7 @@ export const authOptions: any = {
         token.organizationId = user.organizationId ?? user.orgId ?? token.organizationId ?? null;
         token.orgId = token.organizationId;
         token.sub = user.id ?? token.sub;
-        token.role = user.role ?? token.role ?? null;
+        token.role = normalizeAppRole(user.role) ?? normalizeAppRole(token.role) ?? null;
       }
       return token;
     },
@@ -75,7 +99,7 @@ export const authOptions: any = {
       if (session.user) {
         session.user.tenantId = resolveTenantId(token);
         session.user.organizationId = resolveOrganizationId(token);
-        session.user.role = parseString(token.role) ?? session.user.role ?? null;
+        session.user.role = normalizeAppRole(token.role) ?? session.user.role ?? null;
       }
       return session;
     }
@@ -93,15 +117,14 @@ export async function getServerSession(_options?: any) {
     const sessionToken = cookieStore.get('saas_session')?.value;
     
     if (!sessionToken) {
-      console.log("[Auth] No session cookie found.");
       return null;
     }
-    
-    // Decode custom base64 session used in this project.
-    const decoded = decodeSessionToken(sessionToken);
+
+    // Verify HMAC signature and decode payload
+    const decoded = await verifySession(sessionToken) as Record<string, unknown> | null;
 
     if (!decoded) {
-      console.log('[Auth] Failed to decode session cookie payload.');
+      // Unsigned legacy token or tampered token — force re-login
       return null;
     }
 
@@ -110,14 +133,13 @@ export async function getServerSession(_options?: any) {
     const organizationId = resolveOrganizationId(decoded);
 
     if (!userId) {
-      console.log("[Auth] Session data is incomplete:", decoded);
       return null;
     }
 
     const baseSession: AppSession = {
       user: {
         id: userId,
-        role: parseString(decoded.role),
+        role: normalizeAppRole(decoded.role),
         email: parseString(decoded.email),
         name: parseString(decoded.name),
         tenantId,
@@ -138,7 +160,7 @@ export async function getServerSession(_options?: any) {
 
     const token: AuthJWT = {
       sub: userId,
-      role: parseString(decoded.role),
+      role: normalizeAppRole(decoded.role),
       tenantId,
       organizationId,
       orgId: organizationId

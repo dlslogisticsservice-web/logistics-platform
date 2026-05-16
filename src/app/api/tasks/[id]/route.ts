@@ -7,9 +7,9 @@ import prisma from '@/lib/prisma';
  */
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = params;
+  const { id } = await params;
   const body = await request.json();
 
   try {
@@ -17,8 +17,8 @@ export async function PATCH(
       where: { id },
       data: {
         ...body,
-        updatedAt: new Date()
-      }
+        updatedAt: new Date(),
+      },
     });
     return NextResponse.json(updated);
   } catch (err: any) {

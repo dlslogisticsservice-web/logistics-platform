@@ -34,11 +34,25 @@ export function useLiveTracking(zoneId?: string, routeId?: string, options?: Liv
     if (!enablePollingFallback || status === 'connected') return;
 
     let active = true;
+    let authBlocked = false;
+    let intervalId: number | null = null;
+
+    const stopPolling = () => {
+      authBlocked = true;
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
 
     const fetchTrackingFallback = async () => {
+      if (authBlocked) {
+        return;
+      }
+
       const result = await safeFetchJson<TrackingApiResponse>(
         '/api/tracking',
-        { cache: 'no-store' },
+        { cache: 'no-store', credentials: 'same-origin' },
         { drivers: [] },
         'useLiveTracking.pollFallback'
       );
@@ -48,6 +62,10 @@ export function useLiveTracking(zoneId?: string, routeId?: string, options?: Liv
         logger.warn('Polling fallback failed for live tracking', {
           reason: result.error,
         });
+        if (result.status === 401 || result.status === 403) {
+          stopPolling();
+          return;
+        }
       }
 
       const next: Record<string, DriverLiveState> = {};
@@ -70,13 +88,17 @@ export function useLiveTracking(zoneId?: string, routeId?: string, options?: Liv
     };
 
     void fetchTrackingFallback();
-    const interval = window.setInterval(() => {
-      void fetchTrackingFallback();
+    intervalId = window.setInterval(() => {
+      if (!authBlocked) {
+        void fetchTrackingFallback();
+      }
     }, pollingIntervalMs);
 
     return () => {
       active = false;
-      window.clearInterval(interval);
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+      }
     };
   }, [enablePollingFallback, pollingIntervalMs, status]);
 

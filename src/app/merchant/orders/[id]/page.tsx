@@ -12,8 +12,8 @@ const STATUS_LABELS: Record<string, string> = {
 
 const STATUS_COLOR: Record<string, string> = {
   CREATED: '#64748b', CONFIRMED: '#3b82f6', ASSIGNED: '#8b5cf6',
-  PICKED_UP: '#06b6d4', IN_TRANSIT: '#f59e0b',
-  OUT_FOR_DELIVERY: '#f97316', DELIVERED: '#22c55e', FAILED: '#ef4444',
+  PICKED_UP: '#06b6d4', IN_TRANSIT: '#6366f1',
+  OUT_FOR_DELIVERY: '#8b5cf6', DELIVERED: '#22c55e', FAILED: '#ef4444',
 };
 
 // Lifecycle steps for the progress bar
@@ -112,7 +112,7 @@ export default function OrderDetailPage() {
           ].map(item => (
             <div key={item.label} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 13 }}>
               <span style={{ color: 'var(--muted)' }}>{item.label}</span>
-              <span style={{ color: (item as any).highlight ? '#fbbf24' : 'var(--text)', fontWeight: 700 }}>{item.value}</span>
+              <span style={{ color: (item as any).highlight ? '#3b82f6' : 'var(--text)', fontWeight: 700 }}>{item.value}</span>
             </div>
           ))}
         </div>

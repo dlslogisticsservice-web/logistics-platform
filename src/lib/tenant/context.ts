@@ -48,8 +48,9 @@ function getDefaultDevOrgId(): string {
 async function resolveBaseContext(request?: Request | NextRequest | null): Promise<TenantContext> {
   const session = await getServerSession(authOptions);
 
-  const headerTenantId = getHeader(request ?? null, 'x-tenant-id');
-  const headerOrganizationId = getHeader(request ?? null, 'x-organization-id');
+  const allowHeaderContext = process.env.NODE_ENV !== 'production' || Boolean(session?.user?.id);
+  const headerTenantId = allowHeaderContext ? getHeader(request ?? null, 'x-tenant-id') : null;
+  const headerOrganizationId = allowHeaderContext ? getHeader(request ?? null, 'x-organization-id') : null;
 
   const sessionTenantId = normalizeId((session?.user as { tenantId?: string | null } | null)?.tenantId);
   const sessionOrganizationId = normalizeId((session?.user as { organizationId?: string | null } | null)?.organizationId);

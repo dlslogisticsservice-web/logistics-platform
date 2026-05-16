@@ -43,19 +43,19 @@ export default function Timeline({ timelineData, currentStatus }: { timelineData
       
       <div className="relative pl-4 md:pl-8 space-y-8">
         {/* Vertical rule line */}
-        <div className="absolute left-[27px] md:left-[43px] top-6 bottom-6 w-0.5 bg-slate-200 dark:bg-slate-800"></div>
+        <div className="absolute left-[27px] md:left-[43px] top-6 bottom-6 w-0.5" style={{ background: "var(--border)" }}></div>
 
         {visualSteps.map((step: any) => {
           return (
           <div key={step.title} className={`relative flex items-start gap-6 transition-opacity duration-300 ${step.completed ? 'opacity-100' : 'opacity-40 grayscale'}`}>
             <div className="relative z-10 shrink-0">
               {step.completed ? (
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center border-4 border-white dark:border-slate-900 
+                <div style={{ borderColor: "var(--surface-primary)" }} className={`w-10 h-10 rounded-full flex items-center justify-center border-4
                   ${step.isLastCompleted && step.title !== 'Delivered' ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/40 ring-4 ring-indigo-50 dark:ring-indigo-900/20' : 'bg-emerald-500 text-white shadow-sm'}`}>
                   {step.isLastCompleted && step.title !== 'Delivered' ? <Truck size={16} /> : <CheckCircle2 size={18} />}
                 </div>
               ) : (
-                <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 border-4 border-white dark:border-slate-900 flex items-center justify-center text-slate-400 shadow-inner">
+                <div style={{ background: "var(--surface-2)", borderColor: "var(--surface-primary)" }} className="w-10 h-10 rounded-full border-4 flex items-center justify-center text-[var(--muted)] shadow-inner">
                   <Clock size={16} />
                 </div>
               )}
@@ -67,7 +67,7 @@ export default function Timeline({ timelineData, currentStatus }: { timelineData
               </h4>
               {step.description && <p className="text-[var(--muted)] mt-1">{step.description}</p>}
               {step.timestamp && (
-                <p className="text-sm font-medium text-slate-400 mt-2 flex items-center gap-1.5">
+                <p className="text-sm font-medium text-[var(--muted)] mt-2 flex items-center gap-1.5">
                   <Clock size={14} />
                   {formatTimestamp(step.timestamp)}
                 </p>

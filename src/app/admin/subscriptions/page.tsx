@@ -268,7 +268,7 @@ export default function SubscriptionsPage() {
                                   <span className="text-xs" style={{ color: 'var(--muted)' }}>+</span>
                                   <input type="number" value={cell?.extra || 0}
                                     onChange={e => updateMatrix(tier.id, plan, 'extra', Number(e.target.value))}
-                                    className="w-12 text-center text-xs text-orange-400 bg-transparent border-none outline-none" />
+                                    className="w-12 text-center text-xs text-indigo-400 bg-transparent border-none outline-none" />
                                   <span className="text-xs" style={{ color: 'var(--muted)' }}>EGP/extra</span>
                                 </div>
                               </div>
@@ -312,7 +312,7 @@ export default function SubscriptionsPage() {
                     <div><p className="text-xs" style={{ color: 'var(--muted)' }}>Recommended Tier</p><p className="font-bold text-white">{calcTier.name}</p></div>
                     <div><p className="text-xs" style={{ color: 'var(--muted)' }}>Monthly Fee</p><p className="font-bold text-green-400">{(calcCell?.fee || 0).toLocaleString()} EGP</p></div>
                     <div><p className="text-xs" style={{ color: 'var(--muted)' }}>Cost Per Order</p><p className="font-bold text-blue-400">{calcOrders > 0 ? (calcTotal / calcOrders).toFixed(2) : '—'} EGP</p></div>
-                    <div><p className="text-xs" style={{ color: 'var(--muted)' }}>Yearly Cost</p><p className="font-bold text-orange-400">{(calcTotal * 12).toLocaleString()} EGP</p></div>
+                    <div><p className="text-xs" style={{ color: 'var(--muted)' }}>Yearly Cost</p><p className="font-bold text-indigo-400">{(calcTotal * 12).toLocaleString()} EGP</p></div>
                     {extraOrders > 0 && <div><p className="text-xs" style={{ color: 'var(--muted)' }}>Extra Orders Fee</p><p className="font-bold text-red-400">+{(extraOrders * (calcCell?.extra || 0)).toLocaleString()} EGP</p></div>}
                     <div><p className="text-xs font-bold" style={{ color: 'var(--muted)' }}>TOTAL/MO</p><p className="text-2xl font-black text-green-400">{calcTotal.toLocaleString()} EGP</p></div>
                   </div>

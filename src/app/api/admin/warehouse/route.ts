@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getTenantContext } from '@/lib/tenant/context';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || searchParams.get('branch_id') || 'global';
@@ -34,9 +35,9 @@ export async function GET(request: Request) {
     console.error("Fetch warehouses error:", error);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'WAREHOUSE_MANAGER', 'DISPATCHER'] });
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
   try {
     const tenantContext = await getTenantContext(request);
     const organizationId = tenantContext.organizationId;
@@ -62,4 +63,4 @@ export async function POST(request: Request) {
     console.error("Create warehouse error:", error);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'WAREHOUSE_MANAGER'] });

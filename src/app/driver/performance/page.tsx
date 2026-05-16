@@ -1,8 +1,8 @@
 ﻿"use client";
 import { useState, useEffect } from "react";
 
-const DARK  = { bg:"#000000", card:"#1C1C1E", card2:"#2C2C2E", border:"#3A3A3C", blue:"#276EF1", green:"#05944F", red:"#E11900", gold:"#F59E0B", text:"#FFFFFF", muted:"#8E8E93" };
-const LIGHT = { bg:"#F2F2F7", card:"#FFFFFF",  card2:"#E5E5EA", border:"#D1D1D6", blue:"#276EF1", green:"#34C759", red:"#FF3B30", gold:"#FF9500", text:"#000000", muted:"#6E6E73" };
+const DARK  = { bg:"#000000", card:"#1C1C1E", card2:"#2C2C2E", border:"#3A3A3C", blue:"#276EF1", green:"#05944F", red:"#E11900", gold:"#6366F1", text:"#FFFFFF", muted:"#8E8E93" };
+const LIGHT = { bg:"#F2F2F7", card:"#FFFFFF",  card2:"#E5E5EA", border:"#D1D1D6", blue:"#276EF1", green:"#34C759", red:"#FF3B30", gold:"#8B5CF6", text:"#000000", muted:"#6E6E73" };
 const PERIODS = ["Today","Week","Month"] as const;
 type Period = typeof PERIODS[number];
 

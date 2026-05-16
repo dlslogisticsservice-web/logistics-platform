@@ -447,7 +447,7 @@ export default function AccountingPage() {
         </div>
         <div className="rounded-xl ds-card p-4">
           <p className="text-xs text-[var(--muted)]">{t("accounting.pendingDriverSettlements")}</p>
-          <p className="text-2xl font-bold text-amber-600 mt-1">EGP {metrics.pendingDriverSettlements.toLocaleString()}</p>
+          <p className="text-2xl font-bold text-indigo-600 mt-1">EGP {metrics.pendingDriverSettlements.toLocaleString()}</p>
         </div>
         <div className="rounded-xl ds-card p-4">
           <p className="text-xs text-[var(--muted)]">{t("accounting.pendingMerchantSettlements")}</p>
@@ -491,7 +491,7 @@ export default function AccountingPage() {
                     <tr key={`${row.id}-${index}`} className="hover:bg-[var(--hover-overlay)] transition-colors">
                       <td className="px-4 py-3 font-medium text-[var(--text)]">{row.name}</td>
                       <td className="px-4 py-3">EGP {row.cod.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-amber-600 font-semibold">EGP {row.pending.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-indigo-600 font-semibold">EGP {row.pending.toLocaleString()}</td>
                       <td className="px-4 py-3 text-emerald-600 font-semibold">EGP {row.settled.toLocaleString()}</td>
                       <td className="px-4 py-3">
                         <Button
@@ -538,7 +538,7 @@ export default function AccountingPage() {
                     <tr key={`${row.id}-${index}`} className="hover:bg-[var(--hover-overlay)] transition-colors">
                       <td className="px-4 py-3 font-medium text-[var(--text)]">{row.name}</td>
                       <td className="px-4 py-3">EGP {row.cod.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-amber-600 font-semibold">EGP {row.pending.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-indigo-600 font-semibold">EGP {row.pending.toLocaleString()}</td>
                       <td className="px-4 py-3 text-emerald-600 font-semibold">EGP {row.settled.toLocaleString()}</td>
                       <td className="px-4 py-3">
                         <Button

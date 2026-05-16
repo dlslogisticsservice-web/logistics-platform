@@ -1,18 +1,14 @@
 import { NextResponse } from 'next/server';
 import { OrderService } from '@/services/order.service';
 import * as XLSX from 'xlsx';
-import { getServerSession, authOptions } from '@/lib/auth';
 import { getTenantContext } from '@/lib/tenant/context';
 import prisma from '@/lib/prisma';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
   try {
-    // 1. Get authenticated session
-    const session = await getServerSession(authOptions);
-
     const tenantContext = await getTenantContext(request);
     const organizationId = tenantContext.organizationId
-      || session?.user?.organizationId
       || (process.env.NODE_ENV !== 'production' ? (process.env.DEV_FALLBACK_ORG_ID || 'default-org') : null);
 
     if (!organizationId) {
@@ -119,4 +115,4 @@ export async function POST(request: Request) {
       details: null
     }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'MERCHANT'] });

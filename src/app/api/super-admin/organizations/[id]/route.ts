@@ -1,41 +1,46 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { cookies } from 'next/headers';
-import * as jose from 'jose';
+import { withAuth } from '@/lib/api/withAuth';
+import { z } from 'zod';
 
-async function verifySuperAdmin() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('auth_token')?.value;
-  if (!token) return false;
-  
-  try {
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET || 'fallback_secret_123');
-    const { payload } = await jose.jwtVerify(token, secret);
-    return payload.role === 'SUPER_ADMIN';
-  } catch (e) {
-    return false;
-  }
-}
+const patchSchema = z.object({
+  status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED']),
+});
 
-export async function PATCH(request: Request, props: { params: Promise<{ id: string }> }) {
-   // DEV MODE OVERRIDE: 
-   // Bypass auth intentionally as requested
-   // const isSuperAdmin = await verifySuperAdmin();
-   // if (!isSuperAdmin) return NextResponse.json({ success: false, message: 'Unauthorized Request' }, { status: 401 });
+export const PATCH = withAuth(
+  async (request: Request, _routeCtx: unknown, ctx: import('@/lib/api/withAuth').AuthContext) => {
+    // Parse route param from URL
+    const url = new URL(request.url);
+    const segments = url.pathname.split('/');
+    const id = segments[segments.length - 1];
 
-   try {
-      const params = await props.params;
-      const { id } = params;
-      const body = await request.json();
-      const { status } = body;
+    if (!id) {
+      return NextResponse.json({ success: false, message: 'Missing organization id' }, { status: 400 });
+    }
+
+    try {
+      let body: unknown;
+      try {
+        body = await request.json();
+      } catch {
+        return NextResponse.json({ success: false, message: 'Invalid JSON body' }, { status: 400 });
+      }
+
+      const parsed = patchSchema.safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json({ success: false, message: parsed.error.issues[0]?.message || 'Validation error' }, { status: 400 });
+      }
 
       const updated = await prisma.organization.update({
-         where: { id },
-         data: { status }
+        where: { id },
+        data: { status: parsed.data.status },
       });
 
       return NextResponse.json({ success: true, data: updated });
-   } catch (error: any) {
-      return NextResponse.json({ success: false, message: error.message }, { status: 500 });
-   }
-}
+    } catch (error: unknown) {
+      const err = error as { message?: string };
+      return NextResponse.json({ success: false, message: err?.message || 'Internal server error' }, { status: 500 });
+    }
+  },
+  { requireRole: 'SUPER_ADMIN' }
+);

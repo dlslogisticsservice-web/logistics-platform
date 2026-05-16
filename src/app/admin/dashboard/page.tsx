@@ -250,8 +250,8 @@ export default function AdminDashboardPage() {
             title="Active Drivers"
             value={loading ? '...' : data.activeDrivers.toLocaleString()}
             subtitle="Currently carrying active jobs"
-            icon={<Truck size={18} className="text-amber-200" />}
-            iconBg="bg-amber-500/20"
+            icon={<Truck size={18} className="text-indigo-200" />}
+            iconBg="bg-indigo-500/20"
             delayClass="animate-[fadeInUp_0.65s_ease-out]"
           />
           <KpiCard

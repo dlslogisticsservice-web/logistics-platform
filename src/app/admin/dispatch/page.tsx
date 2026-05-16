@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Zap, RefreshCw, CheckCircle, AlertTriangle, Truck, Package, Eye } from "lucide-react";
 
 type PendingOrder = {
@@ -21,48 +21,129 @@ export default function DispatchPage() {
   const [running, setRunning]     = useState(false);
   const [maxOrders, setMaxOrders] = useState(5);
   const [result, setResult]       = useState<{ success: boolean; message: string } | null>(null);
+  const mountedRef = useRef(false);
+  const pendingAbortRef = useRef<AbortController | null>(null);
+  const actionAbortRef = useRef<AbortController | null>(null);
+  const pendingRequestIdRef = useRef(0);
+  const actionRequestIdRef = useRef(0);
 
-  useEffect(() => { fetchPending(); }, []);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      pendingAbortRef.current?.abort();
+      actionAbortRef.current?.abort();
+    };
+  }, []);
 
-  async function fetchPending() {
-    setLoading(true);
+  useEffect(() => {
+    void fetchPending();
+  }, []);
+
+  const fetchPending = useCallback(async () => {
+    pendingAbortRef.current?.abort();
+    const controller = new AbortController();
+    pendingAbortRef.current = controller;
+    const requestId = ++pendingRequestIdRef.current;
+
+    if (mountedRef.current) {
+      setLoading(true);
+    }
+
     try {
-      const res  = await fetch("/api/orders?status=CREATED&limit=50");
+      const res  = await fetch("/api/orders?status=CREATED&limit=50", { signal: controller.signal });
       const data = await res.json();
+      if (!mountedRef.current || requestId !== pendingRequestIdRef.current) {
+        return;
+      }
       setPending(data.data || data.orders || []);
-    } catch {} finally { setLoading(false); }
-  }
+    } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        return;
+      }
+    } finally {
+      if (mountedRef.current && requestId === pendingRequestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
 
   async function runPreview() {
-    setRunning(true); setResult(null);
+    actionAbortRef.current?.abort();
+    const controller = new AbortController();
+    actionAbortRef.current = controller;
+    const actionId = ++actionRequestIdRef.current;
+
+    if (mountedRef.current) {
+      setRunning(true);
+      setResult(null);
+    }
+
     try {
       const res  = await fetch("/api/dispatch/auto", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ maxOrdersPerDriver: maxOrders, dryRun: true }),
       });
       const data = await res.json();
+      if (!mountedRef.current || actionId !== actionRequestIdRef.current) {
+        return;
+      }
       setPreview(data.assigned || []);
       setResult({ success: true, message: `Preview: ${data.assigned?.length || 0} orders would be assigned` });
-    } catch { setResult({ success: false, message: "Preview failed" }); }
-    finally { setRunning(false); }
+    } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        return;
+      }
+      if (mountedRef.current && actionId === actionRequestIdRef.current) {
+        setResult({ success: false, message: "Preview failed" });
+      }
+    } finally {
+      if (mountedRef.current && actionId === actionRequestIdRef.current) {
+        setRunning(false);
+      }
+    }
   }
 
   async function runDispatch() {
     if (!confirm(`Assign orders to drivers?`)) return;
-    setRunning(true); setResult(null);
+    actionAbortRef.current?.abort();
+    const controller = new AbortController();
+    actionAbortRef.current = controller;
+    const actionId = ++actionRequestIdRef.current;
+
+    if (mountedRef.current) {
+      setRunning(true);
+      setResult(null);
+    }
+
     try {
       const res  = await fetch("/api/dispatch/auto", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ maxOrdersPerDriver: maxOrders, dryRun: false }),
       });
       const data = await res.json();
+      if (!mountedRef.current || actionId !== actionRequestIdRef.current) {
+        return;
+      }
       setResult({ success: true, message: data.message });
       setPreview([]);
       await fetchPending();
-    } catch { setResult({ success: false, message: "Dispatch failed" }); }
-    finally { setRunning(false); }
+    } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        return;
+      }
+      if (mountedRef.current && actionId === actionRequestIdRef.current) {
+        setResult({ success: false, message: "Dispatch failed" });
+      }
+    } finally {
+      if (mountedRef.current && actionId === actionRequestIdRef.current) {
+        setRunning(false);
+      }
+    }
   }
 
   return (
@@ -70,7 +151,7 @@ export default function DispatchPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 10 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: "var(--text)", display: "flex", alignItems: "center", gap: 10 }}>
-            <Zap size={22} color="#f59e0b" /> Smart Dispatch
+            <Zap size={22} color="#3b82f6" /> Smart Dispatch
           </h1>
           <p style={{ margin: "4px 0 0", color: "var(--muted)", fontSize: 13 }}>Auto-assign orders to nearest available drivers</p>
         </div>
@@ -81,7 +162,7 @@ export default function DispatchPage() {
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 20 }}>
         {[
-          { label: "Pending Orders",       value: pending.length, color: "#f59e0b", Icon: Package },
+          { label: "Pending Orders",       value: pending.length, color: "#3b82f6", Icon: Package },
           { label: "Preview Assignments",  value: preview.length, color: "#3b82f6", Icon: Eye     },
           { label: "Max Orders/Driver",    value: maxOrders,      color: "#8b5cf6", Icon: Truck   },
         ].map(({ label, value, color, Icon }) => (
@@ -107,7 +188,7 @@ export default function DispatchPage() {
             <Eye size={15} /> Preview
           </button>
           <button onClick={runDispatch} disabled={running || pending.length === 0}
-            style={{ display: "flex", alignItems: "center", gap: 6, background: "#f59e0b", border: "none", borderRadius: 12, padding: "10px 20px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 13, opacity: (running || pending.length === 0) ? 0.5 : 1 }}>
+            style={{ display: "flex", alignItems: "center", gap: 6, background: "#2563eb", border: "none", borderRadius: 12, padding: "10px 20px", cursor: "pointer", color: "#fff", fontWeight: 700, fontSize: 13, opacity: (running || pending.length === 0) ? 0.5 : 1 }}>
             <Zap size={15} /> {running ? "Running..." : "Run Auto-Dispatch"}
           </button>
         </div>
@@ -139,9 +220,9 @@ export default function DispatchPage() {
                   <tr key={a.orderId} style={{ borderBottom: "1px solid var(--border)" }}>
                     <td style={{ padding: "9px 14px", fontFamily: "monospace", color: "var(--primary)", fontWeight: 700 }}>{a.trackingId}</td>
                     <td style={{ padding: "9px 14px", color: "var(--text)", fontWeight: 600 }}>{a.driverName}</td>
-                    <td style={{ padding: "9px 14px", color: "#f59e0b", fontWeight: 700 }}>{a.distanceKm} km</td>
+                    <td style={{ padding: "9px 14px", color: "#3b82f6", fontWeight: 700 }}>{a.distanceKm} km</td>
                     <td style={{ padding: "9px 14px" }}>
-                      <span style={{ background: a.score < 0.4 ? "#16a34a20" : a.score < 0.7 ? "#f59e0b20" : "#ef444420", color: a.score < 0.4 ? "#16a34a" : a.score < 0.7 ? "#f59e0b" : "#ef4444", borderRadius: 8, padding: "2px 8px", fontWeight: 700, fontSize: 12 }}>
+                      <span style={{ background: a.score < 0.4 ? "#16a34a20" : a.score < 0.7 ? "#4f46e520" : "#ef444420", color: a.score < 0.4 ? "#16a34a" : a.score < 0.7 ? "#4f46e5" : "#ef4444", borderRadius: 8, padding: "2px 8px", fontWeight: 700, fontSize: 12 }}>
                         {a.score}
                       </span>
                     </td>
@@ -187,9 +268,9 @@ export default function DispatchPage() {
                     <td style={{ padding: "9px 14px", color: "var(--text)", fontWeight: 600 }}>{o.customerName}</td>
                     <td style={{ padding: "9px 14px", color: "var(--muted)", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.deliveryAddress}</td>
                     <td style={{ padding: "9px 14px", color: "var(--muted)" }}>{o.governorate || "—"}</td>
-                    <td style={{ padding: "9px 14px", color: "#fbbf24", fontWeight: 700 }}>{o.codAmount > 0 ? `${o.codAmount.toLocaleString()} EGP` : "—"}</td>
+                    <td style={{ padding: "9px 14px", color: "#93c5fd", fontWeight: 700 }}>{o.codAmount > 0 ? `${o.codAmount.toLocaleString()} EGP` : "—"}</td>
                     <td style={{ padding: "9px 14px" }}>
-                      <span style={{ background: "#f59e0b20", color: "#f59e0b", borderRadius: 8, padding: "2px 8px", fontSize: 11, fontWeight: 700 }}>{o.status}</span>
+                      <span style={{ background: "#2563eb20", color: "#60a5fa", borderRadius: 8, padding: "2px 8px", fontSize: 11, fontWeight: 700 }}>{o.status}</span>
                     </td>
                   </tr>
                 ))}

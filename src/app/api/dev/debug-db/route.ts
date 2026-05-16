@@ -1,18 +1,20 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
+const DEV_DEBUG_ROUTES_ENABLED =
+  process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEV_DEBUG_ROUTES === 'true';
+
 export async function GET() {
+  if (!DEV_DEBUG_ROUTES_ENABLED) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   try {
     const driverCount = await prisma.driver.count();
     const locationCount = await prisma.driverLocation.count();
 
     const drivers = await prisma.driver.findMany();
     const locations = await prisma.driverLocation.findMany();
-
-    console.log("DRIVER COUNT:", driverCount);
-    console.log("LOCATION COUNT:", locationCount);
-    console.log("DRIVERS:", drivers);
-    console.log("LOCATIONS:", locations);
 
     return NextResponse.json({
       driverCount,

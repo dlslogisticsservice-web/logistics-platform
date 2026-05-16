@@ -369,7 +369,7 @@ export async function POST(req: Request) {
             reason: assignment.reason,
             driver: {
               id: best.driver.id,
-              name: best.driver.name || "Assigned Driver",
+              name: best.driver.name || best.driver.id,
             },
           },
           { status: 200 }
@@ -384,7 +384,7 @@ export async function POST(req: Request) {
         eta: best.eta,
         driver: {
           id: best.driver.id,
-          name: best.driver.name || "Assigned Driver",
+          name: best.driver.name || best.driver.id,
         },
         score: best.score,
         decision: {

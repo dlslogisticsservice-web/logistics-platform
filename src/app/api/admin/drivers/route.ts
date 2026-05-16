@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
 import { checkDriverLimit, LimitError } from '@/lib/billing/limits';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const branchId = searchParams.get('branchId') || searchParams.get('branch_id') || 'global';
@@ -26,9 +27,9 @@ export async function GET(request: Request) {
     console.error("Fetch drivers error:", error);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER'] });
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
   try {
     const tenantCtx = await getTenantContext(request);
     const organizationId = tenantCtx.organizationId || request.headers.get('x-organization-id');
@@ -61,4 +62,4 @@ export async function POST(request: Request) {
     console.error("Create driver error:", error);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER'] });

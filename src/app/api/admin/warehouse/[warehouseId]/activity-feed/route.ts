@@ -5,8 +5,18 @@
  */
 
 import { NextResponse } from 'next/server';
-import { getTenantContext } from '@/lib/tenant/context';
+import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
 import prisma from '@/lib/prisma';
+import { isTerminalDeliveryStatus } from '@/lib/warehouse/visibility';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  Pragma: 'no-cache',
+  Expires: '0',
+};
 
 export async function GET(
   request: Request,
@@ -20,13 +30,13 @@ export async function GET(
     if (!tenantContext.organizationId) {
       return NextResponse.json(
         { success: false, message: 'Organization context not found' },
-        { status: 401 }
+        { status: 401, headers: NO_STORE_HEADERS }
       );
     }
     if (!warehouseId) {
       return NextResponse.json(
         { success: false, message: 'Warehouse ID is required' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -44,31 +54,36 @@ export async function GET(
     if (!warehouse) {
       return NextResponse.json(
         { success: false, message: 'Warehouse not found' },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_HEADERS }
       );
     }
 
     // Get orders for this warehouse
     const warehouseOrders = await prisma.order.findMany({
       where: {
-        warehouseId: warehouseId,
-        organizationId: tenantContext.organizationId,
+        warehouseId,
+        ...tenantScopeWhere(tenantContext),
       },
-      select: { id: true },
+      select: { id: true, status: true },
     });
 
-    const orderIds = warehouseOrders.map((o) => o.id);
+    const orderIds = warehouseOrders
+      .filter((order) => !isTerminalDeliveryStatus(order.status))
+      .map((order) => order.id);
 
     if (orderIds.length === 0) {
-      return NextResponse.json({
-        success: true,
-        data: [],
-        meta: {
-          warehouseId: warehouse.id,
-          warehouseName: warehouse.name,
-          total: 0,
+      return NextResponse.json(
+        {
+          success: true,
+          data: [],
+          meta: {
+            warehouseId: warehouse.id,
+            warehouseName: warehouse.name,
+            total: 0,
+          },
         },
-      });
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     // Get timeline entries for these orders, filtered for warehouse-related actions
@@ -76,6 +91,7 @@ export async function GET(
       where: {
         orderId: { in: orderIds },
         organizationId: tenantContext.organizationId,
+        ...(tenantContext.tenantId ? { tenantId: tenantContext.tenantId } : {}),
       },
       orderBy: { createdAt: 'desc' },
       take: limit,
@@ -104,20 +120,23 @@ export async function GET(
       actorType: entry.actorType,
     }));
 
-    return NextResponse.json({
-      success: true,
-      data: activities,
-      meta: {
-        warehouseId: warehouse.id,
-        warehouseName: warehouse.name,
-        total: activities.length,
+    return NextResponse.json(
+      {
+        success: true,
+        data: activities,
+        meta: {
+          warehouseId: warehouse.id,
+          warehouseName: warehouse.name,
+          total: activities.length,
+        },
       },
-    });
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (error) {
     console.error('[Warehouse Activity Feed] Error:', error);
     return NextResponse.json(
       { success: false, message: 'Internal server error' },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

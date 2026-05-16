@@ -68,12 +68,11 @@ export default function FailedOrdersPage() {
   }
 
   const STATUS_COLOR: Record<string, string> = {
-    FAILED: '#ef4444', RETURN_REQUESTED: '#f97316', CANCELLED: '#64748b',
+    FAILED: '#ef4444', RETURN_REQUESTED: '#2563eb', CANCELLED: '#64748b',
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 1100, margin: '0 auto' }}>
-      {/* Header */}
+    <div style={{ color: 'var(--text)', minHeight: '100vh', background: 'var(--bg)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -93,8 +92,8 @@ export default function FailedOrdersPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 20 }}>
         {[
           { label: 'Total Failed',          value: orders.filter(o => o.status === 'FAILED').length,            color: '#ef4444' },
-          { label: 'Return Requested',      value: orders.filter(o => o.status === 'RETURN_REQUESTED').length,  color: '#f97316' },
-          { label: 'Total COD at Risk',     value: `${orders.reduce((s, o) => s + o.codAmount, 0).toLocaleString()} EGP`, color: '#f59e0b' },
+          { label: 'Return Requested',      value: orders.filter(o => o.status === 'RETURN_REQUESTED').length,  color: '#2563eb' },
+          { label: 'Total COD at Risk',     value: `${orders.reduce((s, o) => s + o.codAmount, 0).toLocaleString()} EGP`, color: '#60a5fa' },
         ].map(s => (
           <div key={s.label} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: '14px 18px' }}>
             <p style={{ margin: 0, color: 'var(--muted)', fontSize: 12 }}>{s.label}</p>
@@ -112,7 +111,7 @@ export default function FailedOrdersPage() {
 
       {/* Action Panel */}
       {selected && (
-        <div style={{ background: 'var(--card)', border: '2px solid #f97316', borderRadius: 20, padding: 20, marginBottom: 16 }}>
+        <div style={{ background: 'var(--card)', border: '2px solid #2563eb', borderRadius: 20, padding: 20, marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
             <div>
               <p style={{ margin: 0, fontWeight: 800, fontSize: 16, color: 'var(--text)' }}>{selected.trackingId}</p>
@@ -125,11 +124,10 @@ export default function FailedOrdersPage() {
           </div>
 
           {/* Action buttons */}
-          <p style={{ margin: '0 0 10px', color: 'var(--muted)', fontSize: 12, fontWeight: 600 }}>SELECT ACTION:</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
             {[
               { key: 'retry',              label: '🔄 Retry Delivery',      color: '#2563eb' },
-              { key: 'return_to_merchant', label: '↩️ Return to Merchant',  color: '#f97316' },
+              { key: 'return_to_merchant', label: '↩️ Return to Merchant',  color: '#3b82f6' },
               { key: 'cancel',             label: '❌ Cancel Order',         color: '#ef4444' },
             ].map(a => (
               <button key={a.key} onClick={() => setAction(a.key as any)}
@@ -165,7 +163,7 @@ export default function FailedOrdersPage() {
               </div>
 
               <button onClick={handleAction} disabled={!reason || processing}
-                style={{ width: '100%', background: action === 'cancel' ? '#dc2626' : action === 'retry' ? '#2563eb' : '#f97316', color: '#fff', border: 'none', borderRadius: 12, padding: '12px 20px', fontWeight: 700, fontSize: 14, cursor: (!reason || processing) ? 'not-allowed' : 'pointer', opacity: (!reason || processing) ? 0.6 : 1 }}>
+                style={{ width: '100%', background: action === 'cancel' ? '#dc2626' : '#2563eb', color: '#fff', border: 'none', borderRadius: 12, padding: '12px 20px', fontWeight: 700, fontSize: 14, cursor: (!reason || processing) ? 'not-allowed' : 'pointer', opacity: (!reason || processing) ? 0.6 : 1 }}>
                 {processing ? 'Processing...' : `Confirm ${action === 'retry' ? 'Retry' : action === 'cancel' ? 'Cancellation' : 'Return'}`}
               </button>
             </>
@@ -202,7 +200,7 @@ export default function FailedOrdersPage() {
                     </td>
                     <td style={{ padding: '11px 14px', color: 'var(--muted)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.deliveryAddress}</td>
                     <td style={{ padding: '11px 14px', color: 'var(--muted)', fontSize: 12 }}>{o.driver?.name || '—'}</td>
-                    <td style={{ padding: '11px 14px', color: '#fbbf24', fontWeight: 800 }}>{o.codAmount > 0 ? `${o.codAmount.toLocaleString()} EGP` : '—'}</td>
+                    <td style={{ padding: '11px 14px', color: '#93c5fd', fontWeight: 800 }}>{o.codAmount > 0 ? `${o.codAmount.toLocaleString()} EGP` : '—'}</td>
                     <td style={{ padding: '11px 14px' }}>
                       <span style={{ background: (STATUS_COLOR[o.status] || '#64748b') + '25', color: STATUS_COLOR[o.status] || '#64748b', borderRadius: 8, padding: '3px 10px', fontSize: 11, fontWeight: 700 }}>
                         {o.status.replace(/_/g, ' ')}
@@ -213,7 +211,7 @@ export default function FailedOrdersPage() {
                     </td>
                     <td style={{ padding: '11px 14px' }}>
                       <button onClick={() => { setSelected(o); setAction(''); setReason(''); }}
-                        style={{ background: '#f97316', border: 'none', borderRadius: 8, padding: '6px 12px', color: '#fff', cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>
+                        style={{ background: '#2563eb', border: 'none', borderRadius: 8, padding: '6px 12px', color: '#fff', cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>
                         Handle
                       </button>
                     </td>

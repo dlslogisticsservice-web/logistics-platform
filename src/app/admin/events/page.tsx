@@ -73,34 +73,34 @@ export default function EventsAdminPage() {
         </div>
 
         {showLogsModal && (
-          <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-[var(--card)] rounded-2xl shadow-xl w-full max-w-4xl max-h-[80vh] overflow-hidden flex flex-col">
-              <div className="p-6 border-b border-[var(--border)] flex items-center justify-between">
-                <h2 className="text-lg font-bold text-[var(--text)]">Execution History (Event: {selectedEventId?.slice(0, 8)})</h2>
+          <div className="fixed inset-0 backdrop-blur-sm z-50 flex items-center justify-center p-4" style={{ background: "rgba(5, 5, 8, 0.72)" }}>
+            <div className="ds-modal rounded-2xl w-full max-w-4xl max-h-[80vh] overflow-hidden flex flex-col">
+              <div className="p-6" style={{ borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <h2 className="text-lg font-bold" style={{ color: "var(--text)" }}>Execution History (Event: {selectedEventId?.slice(0, 8)})</h2>
                 <Button variant="ghost" size="icon" onClick={() => setShowLogsModal(false)} title="Close">  
                   <X className="w-5 h-5" />
                 </Button>
               </div>
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[var(--input-bg-alt)]">
-                {logs.length === 0 ? <p className="text-center text-slate-400 py-12 italic text-sm">No history found for this event yet.</p> : (
+              <div className="flex-1 overflow-y-auto p-6 space-y-6" style={{ background: "var(--input-bg-alt)" }}>
+                {logs.length === 0 ? <p className="text-center py-12 italic text-sm" style={{ color: "var(--text-muted)" }}>No history found for this event yet.</p> : (
                   logs.map((log, index) => (
                     <div key={log.id} className="ds-card rounded-xl overflow-hidden shadow-sm">
-                      <div className="px-4 py-2 bg-[var(--bg)] border-b border-[var(--border)] flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Attempt #{log.attemptNumber}</span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${log.status === 'SUCCESS' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                      <div className="px-4 py-2" style={{ background: "var(--bg)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Attempt #{log.attemptNumber}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: log.status === 'SUCCESS' ? 'rgba(101,212,110,0.2)' : 'rgba(255,92,92,0.2)', color: log.status === 'SUCCESS' ? 'var(--success)' : 'var(--danger)' }}>
                           {log.status}
                         </span>
                       </div>
                       <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <p className="text-[10px] font-bold text-slate-400 mb-1 uppercase">Payload Snapshot</p>
-                          <pre className="text-[10px] bg-slate-900 text-slate-300 p-3 rounded-lg overflow-x-auto max-h-[150px]">
+                          <p className="text-[10px] font-bold mb-1 uppercase" style={{ color: "var(--text-muted)" }}>Payload Snapshot</p>
+                          <pre className="text-[10px] p-3 rounded-lg overflow-x-auto max-h-[150px]" style={{ background: "var(--bg)", color: "var(--text-muted)", border: "1px solid var(--border)" }}>
                             {JSON.stringify(JSON.parse(log.payloadSnapshot), null, 2)}
                           </pre>
                         </div>
                         <div>
-                          <p className="text-[10px] font-bold text-slate-400 mb-1 uppercase">Error Details</p>
-                          <div className={`text-[10px] p-3 rounded-lg border min-h-[50px] ${log.errorMessage ? 'bg-red-50 border-red-100 text-red-600 font-medium' : 'bg-green-50 border-green-100 text-green-600'}`}>
+                          <p className="text-[10px] font-bold mb-1 uppercase" style={{ color: "var(--text-muted)" }}>Error Details</p>
+                          <div className="text-[10px] p-3 rounded-lg border min-h-[50px]" style={{ background: log.errorMessage ? 'rgba(255,92,92,0.15)' : 'rgba(101,212,110,0.15)', borderColor: log.errorMessage ? 'rgba(255,92,92,0.3)' : 'rgba(101,212,110,0.3)', color: log.errorMessage ? 'var(--danger)' : 'var(--success)', fontWeight: log.errorMessage ? '500' : 'normal' }}>
                             {log.errorMessage || 'No errors reported'}
                           </div>
                         </div>
@@ -142,24 +142,29 @@ export default function EventsAdminPage() {
                   events.map((event) => (
                     <tr key={event.id} className="hover:bg-[var(--hover-overlay)] transition-colors group">
                       <td className="px-6 py-4">
-                        <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded border border-blue-100">
+                        <span className="font-mono text-[10px] font-bold px-2 py-1 rounded" style={{ background: "rgba(100,180,255,0.2)", color: "rgba(100,180,255,0.8)", border: "1px solid rgba(100,180,255,0.3)" }}>
                           {event.eventType}
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          event.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
-                          event.status === 'FAILED_PERMANENT' ? 'bg-red-100 text-red-700' :
-                          event.status === 'PROCESSING' ? 'bg-blue-100 text-blue-700 animate-pulse' :
-                          'bg-amber-100 text-amber-700'
-                        }`}>
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase" style={{
+                          background: event.status === 'COMPLETED' ? 'rgba(101,212,110,0.2)' :
+                          event.status === 'FAILED_PERMANENT' ? 'rgba(255,92,92,0.2)' :
+                          event.status === 'PROCESSING' ? 'rgba(255,179,71,0.2)' :
+                          'rgba(255,179,71,0.2)',
+                          color: event.status === 'COMPLETED' ? 'var(--success)' :
+                          event.status === 'FAILED_PERMANENT' ? 'var(--danger)' :
+                          event.status === 'PROCESSING' ? 'var(--warning)' :
+                          'var(--warning)'
+                        }}>
+                          {event.status === 'PROCESSING' && <span className="animate-pulse inline-block mr-1">●</span>}
                           {event.status}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-[var(--muted)] text-xs font-medium">
+                      <td className="px-6 py-4 text-xs font-medium" style={{ color: "var(--text-muted)" }}>
                         {event.retryCount} attempts
                       </td>
-                      <td className="px-6 py-4 text-[var(--muted)] text-[11px]">
+                      <td className="px-6 py-4 text-[11px]" style={{ color: "var(--text-muted)" }}>
                         {new Date(event.createdAt).toLocaleTimeString()}
                       </td>
                       <td className="px-6 py-4 text-right">

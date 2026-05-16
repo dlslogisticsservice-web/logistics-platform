@@ -36,11 +36,11 @@ function TrackingMap({ driverLocation }: { driverLocation: { lat: number, lng: n
     []
   );
 
-  if (loadError) return <div className="p-4 text-red-500 bg-red-50 rounded-xl">Error loading maps. Check permissions or API key.</div>;
-  if (!isLoaded) return <div className="p-12 w-full h-full flex items-center justify-center bg-slate-100 animate-pulse rounded-3xl">Loading Map UI...</div>;
+  if (loadError) return <div className="p-4 text-red-500 bg-red-50 dark:bg-red-950/40 rounded-xl">Error loading maps. Check permissions or API key.</div>;
+  if (!isLoaded) return <div style={{ background: "var(--surface-2)" }} className="p-12 w-full h-full flex items-center justify-center animate-pulse rounded-3xl">Loading Map UI...</div>;
 
   return (
-    <div className="w-full h-80 md:h-96 rounded-3xl overflow-hidden shadow-xl shadow-slate-200/50 border border-slate-200 relative">
+    <div style={{ borderColor: "var(--border)", boxShadow: "var(--shadow-md)" }} className="w-full h-80 md:h-96 rounded-3xl overflow-hidden border relative">
       <GoogleMap
         mapContainerStyle={mapContainerStyle}
         zoom={driverLocation ? 14 : 10}

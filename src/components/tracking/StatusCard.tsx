@@ -7,7 +7,7 @@ export default function StatusCard({ status, trackingId, address, customerName, 
      if (normalizedStatus === 'DELIVERED') return <CheckCircle2 className="text-emerald-500" size={32} />;
      if (normalizedStatus === 'OUT_FOR_DELIVERY') return <Truck className="text-indigo-500 animate-pulse" size={32} />;
      if (normalizedStatus === 'FAILED') return <Clock className="text-rose-500" size={32} />;
-     return <Package className="text-amber-500" size={32} />;
+     return <Package className="text-blue-400" size={32} />;
   }
 
   const getStatusText = () => {

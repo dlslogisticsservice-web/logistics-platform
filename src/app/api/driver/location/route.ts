@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getTenantContext } from '@/lib/tenant/context';
 
 export async function POST(request: Request) {
   try {
@@ -14,6 +15,21 @@ export async function POST(request: Request) {
 
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       return NextResponse.json({ error: 'Invalid coordinates' }, { status: 400 });
+    }
+
+    // Org-scope: if tenant context has an organizationId, verify driver belongs to same org
+    const tenantContext = await getTenantContext(request);
+    if (tenantContext.organizationId) {
+      const driver = await (prisma.driver as any).findUnique({
+        where: { id: driverId },
+        select: { organizationId: true },
+      });
+      if (!driver) {
+        return NextResponse.json({ error: 'Driver not found' }, { status: 404 });
+      }
+      if (driver.organizationId && driver.organizationId !== tenantContext.organizationId) {
+        return NextResponse.json({ error: 'Driver is outside current organization scope' }, { status: 403 });
+      }
     }
 
     await (prisma.driver as any).update({

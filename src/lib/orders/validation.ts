@@ -63,11 +63,15 @@ export function validateTimelineSource(value: unknown): TimelineSource {
 export const SHIPMENT_STATUSES = [
   'CREATED',
   'PICKUP_REQUESTED',
+  'HANDED_TO_DRIVER',
+  'PICKUP_CONFIRMED',
   'PICKED_UP',
   'IN_TRANSIT',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
   'FAILED',
+  'FAILED_DELIVERY',
+  'DELIVERY_REJECTED',
   'RETURNED',
 ] as const;
 

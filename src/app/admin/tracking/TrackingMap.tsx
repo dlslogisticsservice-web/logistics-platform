@@ -136,6 +136,14 @@ export default function TrackingMap({
   const clustersLayerRef = useRef<L.LayerGroup | null>(null);
   const routesLayerRef = useRef<L.LayerGroup | null>(null);
   const tripsLayerRef = useRef<L.LayerGroup | null>(null);
+  const mountedRef = useRef(false);
+  const mapDriversAbortRef = useRef<AbortController | null>(null);
+  const clustersAbortRef = useRef<AbortController | null>(null);
+  const tripsAbortRef = useRef<AbortController | null>(null);
+  const mapDriversRequestIdRef = useRef(0);
+  const clustersRequestIdRef = useRef(0);
+  const tripsRequestIdRef = useRef(0);
+  const trackingAuthBlockedRef = useRef(false);
   const [clusters, setClusters] = useState<ClusterZone[]>([]);
   const [dispatchTrips, setDispatchTrips] = useState<DispatchTrip[]>([]);
   const [apiDrivers, setApiDrivers] = useState<ApiTrackingDriver[]>([]);
@@ -157,15 +165,40 @@ export default function TrackingMap({
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      mapDriversAbortRef.current?.abort();
+      clustersAbortRef.current?.abort();
+      tripsAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
     console.log("MAP DATA:", { drivers, orders, routes });
   }, [drivers, orders, routes]);
 
   useEffect(() => {
-    let mounted = true;
-
     const loadMapDrivers = async () => {
+      if (trackingAuthBlockedRef.current) {
+        return;
+      }
+
+      mapDriversAbortRef.current?.abort();
+      const controller = new AbortController();
+      mapDriversAbortRef.current = controller;
+      const requestId = ++mapDriversRequestIdRef.current;
+
       try {
-        const response = await fetch('/api/tracking', { cache: 'no-store' });
+        const response = await fetch('/api/tracking', {
+          cache: 'no-store',
+          signal: controller.signal,
+          credentials: 'same-origin',
+        });
+        if (response.status === 401 || response.status === 403) {
+          trackingAuthBlockedRef.current = true;
+          return;
+        }
         if (!response.ok) return;
         const data = await response.json();
         console.log("MAP DRIVERS:", data);
@@ -176,21 +209,28 @@ export default function TrackingMap({
             ? data.drivers
             : [];
 
-        if (mounted) {
+        if (mountedRef.current && requestId === mapDriversRequestIdRef.current) {
           setApiDrivers(normalized);
         }
-      } catch (error) {
+      } catch (error: any) {
+        if (error?.name === 'AbortError') {
+          return;
+        }
         console.error('Failed to fetch tracking drivers:', error);
       }
     };
 
     void loadMapDrivers();
     const interval = window.setInterval(() => {
+      if (trackingAuthBlockedRef.current) {
+        window.clearInterval(interval);
+        return;
+      }
       void loadMapDrivers();
     }, 5000);
 
     return () => {
-      mounted = false;
+      mapDriversAbortRef.current?.abort();
       window.clearInterval(interval);
     };
   }, []);
@@ -221,9 +261,15 @@ export default function TrackingMap({
   }, []);
 
   const loadClusters = useCallback(async () => {
+    clustersAbortRef.current?.abort();
+    const controller = new AbortController();
+    clustersAbortRef.current = controller;
+    const requestId = ++clustersRequestIdRef.current;
+
     try {
       const response = await fetch('/api/clustering/run', {
         method: 'POST',
+        signal: controller.signal,
         headers: {
           'Content-Type': 'application/json',
         },
@@ -241,10 +287,19 @@ export default function TrackingMap({
           ? payload.data
           : [];
 
+      if (!mountedRef.current || requestId !== clustersRequestIdRef.current) {
+        return;
+      }
+
       setClusters(clusterData);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        return;
+      }
       console.error('Failed to load map clusters:', error);
-      setClusters([]);
+      if (mountedRef.current && requestId === clustersRequestIdRef.current) {
+        setClusters([]);
+      }
     }
   }, []);
 
@@ -257,9 +312,15 @@ export default function TrackingMap({
   }, [loadClusters]);
 
   const loadDispatchTrips = useCallback(async () => {
+    tripsAbortRef.current?.abort();
+    const controller = new AbortController();
+    tripsAbortRef.current = controller;
+    const requestId = ++tripsRequestIdRef.current;
+
     try {
       const response = await fetch('/api/dispatch/batch', {
         method: 'GET',
+        signal: controller.signal,
         cache: 'no-store',
       });
 
@@ -269,8 +330,14 @@ export default function TrackingMap({
 
       const payload = await response.json();
       const trips = Array.isArray(payload?.trips) ? payload.trips : [];
+      if (!mountedRef.current || requestId !== tripsRequestIdRef.current) {
+        return;
+      }
       setDispatchTrips(trips);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        return;
+      }
       console.error('Failed to load dispatch trip preview:', error);
     }
   }, []);
@@ -287,6 +354,7 @@ export default function TrackingMap({
     return () => {
       window.clearTimeout(initialTimer);
       window.clearInterval(interval);
+      tripsAbortRef.current?.abort();
     };
   }, [loadDispatchTrips]);
 
@@ -567,7 +635,7 @@ export default function TrackingMap({
     const layer = tripsLayerRef.current;
     layer.clearLayers();
 
-    const palette = ['#f97316', '#0ea5e9', '#22c55e', '#e11d48', '#a855f7', '#0f766e', '#f59e0b', '#334155'];
+    const palette = ['#2563eb', '#0ea5e9', '#22c55e', '#e11d48', '#a855f7', '#0f766e', '#1d4ed8', '#334155'];
 
     dispatchTrips.forEach((trip, index) => {
       if (!Array.isArray(trip.route) || trip.route.length < 2) {
@@ -575,6 +643,9 @@ export default function TrackingMap({
       }
 
       const color = palette[index % palette.length];
+      const driverLabel =
+        drivers.find((driver) => driver.id === trip.driverId)?.name ||
+        trip.driverId;
       const line = L.polyline(
         trip.route.map((point) => [point.lat, point.lng] as [number, number]),
         {
@@ -598,7 +669,7 @@ export default function TrackingMap({
         keyboard: false,
       });
 
-      line.bindTooltip(`Driver ${trip.driverId} | Stops ${trip.orders?.length || 0}`, {
+      line.bindTooltip(`Driver ${driverLabel} | Stops ${trip.orders?.length || 0}`, {
         direction: 'top',
         sticky: true,
       });
@@ -607,7 +678,7 @@ export default function TrackingMap({
       labelMarker.addTo(layer);
     });
 
-  }, [dispatchTrips]);
+  }, [dispatchTrips, drivers]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -620,7 +691,7 @@ export default function TrackingMap({
     const layer = clustersLayerRef.current;
     layer.clearLayers();
 
-    const palette = ['#2563eb', '#16a34a', '#ef4444', '#f59e0b', '#0891b2', '#7c3aed', '#be123c', '#0f766e', '#ea580c', '#1d4ed8', '#15803d', '#9f1239'];
+    const palette = ['#2563eb', '#16a34a', '#ef4444', '#1d4ed8', '#0891b2', '#7c3aed', '#be123c', '#0f766e', '#3b82f6', '#1d4ed8', '#15803d', '#9f1239'];
 
     clusters.forEach((cluster, index) => {
       const centroid = cluster?.centroid;

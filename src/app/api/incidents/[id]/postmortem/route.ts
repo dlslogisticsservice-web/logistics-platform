@@ -7,15 +7,15 @@ import prisma from '@/lib/prisma';
  */
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = params;
+  const { id } = await params;
   const body = await request.json();
   const { summary, rootCause, impact, resolution, actionItems, createdBy } = body;
 
   try {
     const incident = await prisma.incident.findUnique({ where: { id } });
-    
+
     if (!incident) return NextResponse.json({ error: 'Incident not found' }, { status: 404 });
     if (incident.status !== 'RESOLVED') {
       return NextResponse.json({ error: 'Post-mortems can only be created for RESOLVED incidents' }, { status: 400 });
@@ -33,8 +33,8 @@ export async function POST(
         impact,
         resolution,
         actionItems,
-        createdBy: createdBy || 'ADM-OPS-01'
-      }
+        createdBy: createdBy || 'ADM-OPS-01',
+      },
     });
 
     return NextResponse.json(postMortem);
@@ -48,12 +48,13 @@ export async function POST(
  * GET /api/incidents/[id]/postmortem
  */
 export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   try {
     const rca = await prisma.incidentPostMortem.findUnique({
-      where: { incidentId: params.id }
+      where: { incidentId: id },
     });
     return NextResponse.json(rca);
   } catch (err: any) {

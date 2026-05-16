@@ -7,7 +7,7 @@ const TEMPLATES = [
   { id:"2", name:"Dark Modern",    desc:"أسود عصري مع ألوان نيون",         color:"#000000" },
   { id:"3", name:"Courier Style",  desc:"ستايل شحن كلاسيكي أبيض/أسود",   color:"#374151" },
   { id:"4", name:"Fresh Green",    desc:"أخضر حديث وأنيق",                color:"#059669" },
-  { id:"5", name:"Gold Express",   desc:"ذهبي عصري مع QR كبير",           color:"#d97706" },
+  { id:"5", name:"Indigo Express", desc:"نيلي عصري مع QR كبير",           color:"#4f46e5" },
 ];
 
 export default function PrintLabelPage() {
@@ -118,7 +118,7 @@ export default function PrintLabelPage() {
                     <p style={{ margin: "2px 0 0", fontSize: 11, color: selected?.id === o.id ? "rgba(255,255,255,0.7)" : "var(--muted)" }}>{o.deliveryAddress}</p>
                   </div>
                   {o.codAmount > 0 && (
-                    <span style={{ background: selected?.id === o.id ? "rgba(255,255,255,0.2)" : "#fef3c720", color: selected?.id === o.id ? "#fbbf24" : "#d97706", borderRadius: 8, padding: "3px 8px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
+                    <span style={{ background: selected?.id === o.id ? "rgba(255,255,255,0.2)" : "#2563eb20", color: selected?.id === o.id ? "#93c5fd" : "#3b82f6", borderRadius: 8, padding: "3px 8px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>
                       {o.codAmount.toLocaleString()} EGP
                     </span>
                   )}

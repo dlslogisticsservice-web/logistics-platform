@@ -39,12 +39,12 @@ export default class ErrorBoundary extends React.Component<Props, State> {
       if (this.props.fallback) return this.props.fallback;
 
       return (
-        <div className="m-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
+        <div className="m-4 rounded-lg border border-blue-300 bg-blue-50 p-4 text-blue-900 dark:border-blue-900/40 dark:bg-blue-950/20 dark:text-blue-300">
           <p className="text-sm font-semibold">Something went wrong in this section.</p>
           <p className="mt-1 text-xs">The page recovered with a safe fallback.</p>
           <button
             type="button"
-            className="mt-3 rounded-md bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white"
+            className="mt-3 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-600 transition-colors"
             onClick={this.resetBoundary}
           >
             Retry

@@ -234,7 +234,7 @@ export default function AdminCreateOrderPage() {
           address: `${address.trim()}, ${area.trim()}, ${city.trim()}`,
           lat: lat.trim() === '' ? undefined : Number(lat),
           lng: lng.trim() === '' ? undefined : Number(lng),
-          COD: cod.trim() === '' ? 0 : Number(cod),
+          codAmount: cod.trim() === '' ? 0 : Number(cod),
           notes: buildOrderNotes(),
         }),
       });
@@ -457,7 +457,7 @@ export default function AdminCreateOrderPage() {
             </div>
 
             {!merchantId && !loadingMerchant ? (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-300">
+              <div className="rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-900/40 dark:bg-blue-950/20 dark:text-blue-300">
                 No merchant found for this account. Create a merchant first.
               </div>
             ) : null}

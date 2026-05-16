@@ -4,8 +4,9 @@ import { ETAEngine } from "@/lib/logistics/ETAEngine";
 import { OrderService } from "@/services/order.service";
 import { getTenantContext } from "@/lib/tenant/context";
 import { extractSystemAuditContext } from "@/lib/orders/audit-context";
+import { withAuth } from "@/lib/api/withAuth";
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
   try {
     const body = await request.json();
 
@@ -117,4 +118,4 @@ export async function POST(request: Request) {
     console.error("POST /api/orders/deliver failed:", error);
     return NextResponse.json({ success: false, message: "Failed to deliver stop" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DRIVER', 'DISPATCHER'] });

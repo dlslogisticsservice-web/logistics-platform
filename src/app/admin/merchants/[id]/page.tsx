@@ -105,7 +105,7 @@ export default function MerchantStatementPage({ params }: { params: Promise<{ id
             </div>
             <div className="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-6 shadow-xl">
                <div className="flex justify-between items-start mb-4">
-                  <div className="p-3 bg-amber-50 dark:bg-amber-900/30 text-amber-600 rounded-2xl"><CreditCard size={24} /></div>
+                  <div className="p-3 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-2xl"><CreditCard size={24} /></div>
                   <span className="text-xs font-bold uppercase tracking-widest bg-rose-100 text-rose-700 px-2 py-1 rounded-lg">Balance</span>
                </div>
                <p className="text-sm font-bold text-slate-500 mb-1">Merchant Balance</p>
@@ -137,7 +137,7 @@ export default function MerchantStatementPage({ params }: { params: Promise<{ id
                            <td className="px-6 py-4 font-mono font-bold text-indigo-600">{o.trackingId}</td>
                            <td className="px-6 py-4 font-semibold">{o.customerName}</td>
                            <td className="px-6 py-4">
-                              <span className={`px-2 py-1 text-xs font-bold rounded-lg ${o.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{o.status}</span>
+                              <span className={`px-2 py-1 text-xs font-bold rounded-lg ${o.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'}`}>{o.status}</span>
                            </td>
                            <td className="px-6 py-4 font-bold text-slate-800 dark:text-slate-200">${(o.codAmount || 0).toLocaleString()}</td>
                         </tr>

@@ -5,17 +5,17 @@ import { getErrorMessage } from '@/lib/getErrorMessage';
 import { OrderService, OrderServiceError } from '@/services/order.service';
 import { validateAssignDriver } from '@/validators/order.validator';
 import { getTenantContext } from '@/lib/tenant/context';
-import { getServerSession } from '@/lib/auth';
 import { extractAuditContext } from '@/lib/orders/audit-context';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function POST(req: Request) {
+export const POST = withAuth(async (req: Request, _ctx, authCtx) => {
   try {
     const body = await req.json();
     validateAssignDriver(body);
     const { orderId, driverId } = body;
 
     // Extract context for audit
-    const session = await getServerSession();
+    const session = authCtx.session;
     const tenantContext = await getTenantContext(req);
 
     const auditContext = session && session.user
@@ -42,4 +42,4 @@ export async function POST(req: Request) {
     console.error('Assign driver error:', error);
     return NextResponse.json(apiError(getErrorMessage(error), 500), { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER'] });

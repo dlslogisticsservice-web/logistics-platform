@@ -174,7 +174,7 @@ export default function CountriesPage() {
             <div className="text-4xl">{filteredDefaultCountry.flag}</div>
             <div>
               <h2 className="text-xl font-bold flex items-center gap-2">
-                <Star size={20} className="text-yellow-300" />
+                <Star size={20} className="text-blue-400" />
                 {t('defaultCountry') || 'Default Country'}
               </h2>
               <p className="text-indigo-100">
@@ -214,7 +214,7 @@ export default function CountriesPage() {
                   </div>
                 </div>
                 {country.isDefault && (
-                  <div className="flex items-center gap-1 text-yellow-500">
+                  <div className="flex items-center gap-1 text-blue-400">
                     <Star size={16} fill="currentColor" />
                     <span className="text-xs font-medium">
                       {t('default') || 'Default'}
@@ -288,7 +288,7 @@ export default function CountriesPage() {
                 </Button>
               )}
               {country.isDefault && (
-                <div className="w-full flex items-center justify-center gap-2 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 px-4 py-2 rounded-lg font-medium">
+                <div className="w-full flex items-center justify-center gap-2 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 px-4 py-2 rounded-lg font-medium">
                   <Star size={16} fill="currentColor" />
                   {t('currentDefault') || 'Current Default'}
                 </div>

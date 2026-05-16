@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
+import { withAuth } from '@/lib/api/withAuth';
 import { getTenantContext, tenantScopeWhere } from '@/lib/tenant/context';
 import { runKMeans } from '@/lib/clustering';
 import { OrderService } from '@/services/order.service';
 import { extractSystemAuditContext } from '@/lib/orders/audit-context';
+import { dispatchRateLimiter, getRateLimitId, applyRateLimitHeaders } from '@/lib/rate-limit';
 import {
   buildTrip,
   groupOrders,
@@ -20,6 +22,8 @@ type BatchResult = {
   assignments: Array<{ orderId: string; driverId: string | null; applied: boolean }>;
 };
 
+type TenantCtx = Awaited<ReturnType<typeof getTenantContext>>;
+
 function mapClusterByPoint(clusters: Array<{ id: string; points: Array<{ id: string }> }>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const cluster of clusters) {
@@ -30,7 +34,7 @@ function mapClusterByPoint(clusters: Array<{ id: string; points: Array<{ id: str
   return out;
 }
 
-async function buildBatchPlan(request: Request, tenantContext: ReturnType<typeof getTenantContext> extends Promise<infer T> ? T : never): Promise<BatchResult> {
+async function buildBatchPlan(request: Request, tenantContext: TenantCtx): Promise<BatchResult> {
   const scope = tenantScopeWhere(tenantContext);
 
   const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
@@ -40,11 +44,11 @@ async function buildBatchPlan(request: Request, tenantContext: ReturnType<typeof
 
   const orderWhere: Prisma.OrderWhereInput = {
     ...(scope as Prisma.OrderWhereInput),
-    driverId: null,
     ...(requestedOrderIds.length ? { id: { in: requestedOrderIds } } : {}),
     NOT: {
       status: { in: ['DELIVERED', 'FAILED', 'RETURNED', 'RETURNED_TO_MERCHANT', 'CANCELLED'] },
     },
+    driverId: null,
   };
 
   const driverWhere: Prisma.DriverWhereInput = {
@@ -207,35 +211,43 @@ async function buildBatchPlan(request: Request, tenantContext: ReturnType<typeof
   return { trips, assignments };
 }
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
+  const orgId = request.headers.get('x-organization-id') ?? getRateLimitId(request);
+  const limit = dispatchRateLimiter.check(`dispatch:${orgId}`);
+  if (!limit.allowed) {
+    const headers = new Headers({ 'Content-Type': 'application/json' });
+    applyRateLimitHeaders(headers, limit, 30);
+    return new NextResponse(JSON.stringify({ success: false, message: 'Too many dispatch requests' }), { status: 429, headers });
+  }
   try {
     const tenantContext = await getTenantContext(request);
     const result = await buildBatchPlan(request, tenantContext);
-
     return NextResponse.json({
       success: true,
       message: 'Batch dispatch completed.',
       trips: result.trips,
       assignments: result.assignments,
       assignedDriver: result.trips[0]
-        ? {
-            driverId: result.trips[0].driverId,
-            trip: result.trips[0],
-            route: result.trips[0].route,
-          }
+        ? { driverId: result.trips[0].driverId, trip: result.trips[0], route: result.trips[0].route }
         : null,
     });
   } catch (error) {
-    console.error('Batch dispatch failed:', error);
+    console.error('[dispatch/batch] POST failed:', error);
     return NextResponse.json({ success: false, message: 'Batch dispatch failed.', trips: [], assignments: [] }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER'] });
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
+  const orgId = request.headers.get('x-organization-id') ?? getRateLimitId(request);
+  const limit = dispatchRateLimiter.check(`dispatch:${orgId}`);
+  if (!limit.allowed) {
+    const headers = new Headers({ 'Content-Type': 'application/json' });
+    applyRateLimitHeaders(headers, limit, 30);
+    return new NextResponse(JSON.stringify({ success: false, message: 'Too many dispatch requests' }), { status: 429, headers });
+  }
   try {
     const tenantContext = await getTenantContext(request);
     const result = await buildBatchPlan(request, tenantContext);
-
     return NextResponse.json({
       success: true,
       dryRun: true,
@@ -243,7 +255,7 @@ export async function GET(request: Request) {
       assignments: result.assignments,
     });
   } catch (error) {
-    console.error('Batch dispatch preview failed:', error);
+    console.error('[dispatch/batch] GET failed:', error);
     return NextResponse.json({ success: false, message: 'Batch dispatch preview failed.', trips: [], assignments: [] }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER'] });

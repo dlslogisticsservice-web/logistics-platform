@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "@/lib/auth";
+import { getServerSession, normalizeAppRole } from "@/lib/auth";
 
 export async function authGuard() {
   try {
@@ -11,7 +11,7 @@ export async function authGuard() {
       if (process.env.NODE_ENV === "development") {
         console.log("[Auth] using dev fallback");
         return {
-          user: { id: "dev-user", role: "admin", tenantId: "dev" },
+          user: { id: "dev-user", role: "SUPER_ADMIN", tenantId: "dev" },
           tenantId: "dev",
           error: null,
         };
@@ -28,7 +28,10 @@ export async function authGuard() {
     }
 
     return {
-      user: session.user,
+      user: {
+        ...session.user,
+        role: normalizeAppRole(session.user.role) ?? session.user.role ?? null,
+      },
       tenantId: session.user.tenantId || null,
       error: null,
     };

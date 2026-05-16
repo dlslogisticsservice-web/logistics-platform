@@ -1,19 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifySession, decodeLegacySession } from '@/lib/session';
 
 function parseString(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value : null;
-}
-
-function decodeSessionCookie(raw: string): Record<string, unknown> | null {
-  try {
-    const normalized = raw.replace(/-/g, '+').replace(/_/g, '/');
-    const padding = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
-    const decoded = atob(`${normalized}${padding}`);
-    const parsed = JSON.parse(decoded) as Record<string, unknown>;
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch {
-    return null;
-  }
 }
 
 function resolveOrganizationId(data: Record<string, unknown> | null): string | null {
@@ -40,35 +29,43 @@ function getDevFallbackTenantId(): string | null {
     ?? null;
 }
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const headers = new Headers(request.headers);
 
-  const existingTenant = parseString(headers.get('x-tenant-id'));
-  const existingOrganization = parseString(headers.get('x-organization-id'));
+  const rawSession = request.cookies.get('saas_session')?.value;
+  // Attempt HMAC-verified decode first; fall back to legacy unsigned decode
+  // (legacy path will be removed once all active sessions have been refreshed)
+  const parsedSession = rawSession
+    ? (await verifySession(rawSession) ?? (process.env.NODE_ENV !== 'production' ? decodeLegacySession(rawSession) : null))
+    : null;
+  const sessionTenantId = resolveTenantId(parsedSession as Record<string, unknown> | null);
+  const sessionOrganizationId = resolveOrganizationId(parsedSession as Record<string, unknown> | null);
 
-  if (!existingTenant || !existingOrganization) {
-    const rawSession = request.cookies.get('saas_session')?.value;
-    const parsedSession = rawSession ? decodeSessionCookie(rawSession) : null;
+  if (sessionTenantId) {
+    headers.set('x-tenant-id', sessionTenantId);
+  } else if (process.env.NODE_ENV === 'production') {
+    headers.delete('x-tenant-id');
+  }
+
+  if (sessionOrganizationId) {
+    headers.set('x-organization-id', sessionOrganizationId);
+  } else if (process.env.NODE_ENV === 'production') {
+    headers.delete('x-organization-id');
+  }
+
+  if (!parsedSession && process.env.NODE_ENV !== 'production') {
     const fallbackOrganizationId = getDevFallbackOrganizationId();
     const fallbackTenantId = getDevFallbackTenantId();
 
-    const tenantId = existingTenant ?? resolveTenantId(parsedSession) ?? fallbackTenantId;
-    const organizationId = existingOrganization
-      ?? resolveOrganizationId(parsedSession)
-      ?? fallbackOrganizationId
-      ?? tenantId;
-
-    if (!parsedSession && process.env.NODE_ENV !== 'production') {
-      console.warn('[Middleware] No session cookie found. Using development tenant fallback headers when available.');
+    if (fallbackTenantId && !headers.get('x-tenant-id')) {
+      headers.set('x-tenant-id', fallbackTenantId);
     }
 
-    if (tenantId && !existingTenant) {
-      headers.set('x-tenant-id', tenantId);
+    if (fallbackOrganizationId && !headers.get('x-organization-id')) {
+      headers.set('x-organization-id', fallbackOrganizationId);
     }
 
-    if (organizationId && !existingOrganization) {
-      headers.set('x-organization-id', organizationId);
-    }
+    console.warn('[Middleware] No session cookie found. Using development tenant fallback headers when available.');
   }
 
   return NextResponse.next({

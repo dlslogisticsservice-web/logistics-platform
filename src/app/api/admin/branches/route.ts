@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
     const branches = await prisma.branch.findMany({
@@ -13,9 +14,9 @@ export async function GET(request: Request) {
     console.error("Fetch branches error:", error);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'WAREHOUSE_MANAGER', 'DISPATCHER', 'ACCOUNTANT'] });
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
     const { name, location, manager } = await request.json();
@@ -35,4 +36,4 @@ export async function POST(request: Request) {
     console.error("Create branch error:", error);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'WAREHOUSE_MANAGER'] });

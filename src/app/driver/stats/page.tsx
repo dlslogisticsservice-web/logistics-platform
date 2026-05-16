@@ -1,10 +1,11 @@
 "use client";
 import { useState, useEffect } from "react";
+import { isTerminalShipmentStatus, normalizeShipmentStatus } from "@/modules/orders/shipment_status/constants";
 
 type Session = { id: string; name: string; phone: string };
 type Order = { id: string; trackingId: string; customerName: string; status: string; codAmount: number; createdAt: string; paymentMethod?: string };
 
-const G = { bg:"#000000", card:"#1C1C1E", card2:"#2C2C2E", border:"#3A3A3C", blue:"#276EF1", green:"#05944F", red:"#E11900", gold:"#F59E0B", text:"#FFFFFF", muted:"#8E8E93" };
+const G = { bg:"#000000", card:"#1C1C1E", card2:"#2C2C2E", border:"#3A3A3C", blue:"#276EF1", green:"#05944F", red:"#E11900", gold:"#6366F1", text:"#FFFFFF", muted:"#8E8E93" };
 
 const PERIODS = ["اليوم", "الأسبوع", "الشهر"] as const;
 type Period = typeof PERIODS[number];
@@ -64,9 +65,12 @@ export default function DriverStatsPage() {
   );
 
   const filtered   = filterByPeriod(orders);
-  const delivered  = filtered.filter(o => o.status === "DELIVERED");
-  const failed     = filtered.filter(o => o.status === "FAILED");
-  const active     = filtered.filter(o => !["DELIVERED","FAILED"].includes(o.status));
+  const delivered  = filtered.filter(o => normalizeShipmentStatus(o.status) === "DELIVERED");
+  const failed     = filtered.filter(o => {
+    const normalized = normalizeShipmentStatus(o.status);
+    return normalized !== "DELIVERED" && isTerminalShipmentStatus(normalized);
+  });
+  const active     = filtered.filter(o => !isTerminalShipmentStatus(o.status));
   const total      = filtered.length;
   const rate       = total > 0 ? Math.round((delivered.length / total) * 100) : 0;
 
@@ -82,7 +86,7 @@ export default function DriverStatsPage() {
   const dailyAvg = dayOfMonth > 0 ? (
     orders.filter(o => {
       const d = new Date(o.createdAt);
-      return d.getMonth() === today.getMonth() && o.status === "DELIVERED";
+      return d.getMonth() === today.getMonth() && normalizeShipmentStatus(o.status) === "DELIVERED";
     }).length / dayOfMonth
   ) : 0;
   const projectedMonthly = Math.round(dailyAvg * daysInMonth * pricePerOrder);
@@ -239,7 +243,10 @@ export default function DriverStatsPage() {
           ) : filtered.length === 0 ? (
             <div style={{ padding:32, textAlign:"center", color:G.muted }}>لا توجد أوردرات في هذه الفترة</div>
           ) : filtered.map(o => {
-            const col = o.status==="DELIVERED" ? G.green : o.status==="FAILED" ? G.red : G.blue;
+            const normalized = normalizeShipmentStatus(o.status);
+            const isDelivered = normalized === "DELIVERED";
+            const isFailedTerminal = normalized !== "DELIVERED" && isTerminalShipmentStatus(normalized);
+            const col = isDelivered ? G.green : isFailedTerminal ? G.red : G.blue;
             return (
               <div key={o.id} style={{ padding:"12px 16px", borderBottom:`1px solid ${G.border}`, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
                 <div>
@@ -248,7 +255,7 @@ export default function DriverStatsPage() {
                 </div>
                 <div style={{ textAlign:"left" }}>
                   <span style={{ background:col+"25", color:col, borderRadius:20, padding:"3px 10px", fontSize:11, fontWeight:700, display:"block", textAlign:"center", marginBottom:4 }}>
-                    {o.status==="DELIVERED"?"تم":o.status==="FAILED"?"فشل":"نشط"}
+                    {isDelivered ? "تم" : isFailedTerminal ? "فشل" : "نشط"}
                   </span>
                   {o.codAmount > 0 && <span style={{ color:G.gold, fontSize:12, fontWeight:700 }}>{o.codAmount.toLocaleString()} EGP</span>}
                 </div>

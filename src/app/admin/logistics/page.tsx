@@ -90,7 +90,7 @@ export default function LogisticsPage() {
         </div>
         <div className="rounded-2xl border border-slate-200 bg-[var(--card)] p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <p className="text-sm text-[var(--muted)]">{t("logistics.pendingEntries")}</p>
-          <p className="text-3xl font-bold text-amber-600 mt-2">{summary.pendingLedger}</p>
+          <p className="text-3xl font-bold text-indigo-600 mt-2">{summary.pendingLedger}</p>
         </div>
       </div>
 

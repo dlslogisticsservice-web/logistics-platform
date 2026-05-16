@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { calculateEtaMinutes } from '@/lib/shipping/eta';
+import { withAuth } from '@/lib/api/withAuth';
 
 type LatestDriverLocationRow = {
   id: string;
@@ -18,7 +19,7 @@ type DriverLocationWithOrder = LatestDriverLocationRow & {
 
 const TERMINAL_ORDER_STATUSES = ['DELIVERED', 'FAILED', 'RETURNED_TO_MERCHANT'];
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
 
@@ -156,4 +157,4 @@ export async function GET(request: Request) {
     console.error('Fetch latest driver locations error:', error);
     return NextResponse.json({ success: true, data: [] }, { status: 200 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER'] });

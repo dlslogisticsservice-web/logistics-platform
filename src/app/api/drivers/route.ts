@@ -11,6 +11,11 @@ const createDriverSchema = z.object({
   status: z.string().trim().optional(),
 });
 
+const updateDriverStatusSchema = z.object({
+  id: z.string().trim().min(1, 'id is required'),
+  status: z.enum(['AVAILABLE', 'BUSY']),
+});
+
 export async function GET(request: Request) {
   try {
     const tenantContext = await getTenantContext(request);
@@ -61,6 +66,53 @@ export async function GET(request: Request) {
       { success: true, data: [] },
       { status: 200 }
     );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const tenantContext = await getTenantContext(request);
+    const { id, status } = updateDriverStatusSchema.parse(body);
+
+    const existing = await (prisma.driver as any).findFirst({
+      where: {
+        id,
+        ...tenantScopeWhere(tenantContext),
+      },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ success: false, message: 'Driver not found' }, { status: 404 });
+    }
+
+    const updated = await (prisma.driver as any).update({
+      where: { id },
+      data: { status },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        status: true,
+        vehicleType: true,
+        latitude: true,
+        longitude: true,
+        createdAt: true,
+      },
+    });
+
+    return NextResponse.json({ success: true, data: updated });
+  } catch (error: unknown) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { success: false, message: 'Validation error', errors: error.issues },
+        { status: 400 }
+      );
+    }
+
+    console.error('Update driver status error:', error);
+    return NextResponse.json({ success: false, message: 'Internal server error' }, { status: 500 });
   }
 }
 

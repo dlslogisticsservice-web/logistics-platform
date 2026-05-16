@@ -99,7 +99,7 @@ export default function LogisticsDriversPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         <MetricCard label={t("logistics.totalOutsourcedDrivers")} value={metrics.total} />
         <MetricCard label={t("logistics.statusActive")} value={metrics.active} accent="text-emerald-600" />
-        <MetricCard label={t("logistics.statusInactive")} value={metrics.inactive} accent="text-amber-600" />
+        <MetricCard label={t("logistics.statusInactive")} value={metrics.inactive} accent="text-indigo-600" />
         <MetricCard label={t("logistics.assignedToContracts")} value={metrics.assigned} accent="text-indigo-600" />
         <MetricCard label={t("logistics.integratedOutsourced")} value={metrics.integratedShippingOutsourced} accent="text-cyan-600" />
         <MetricCard label={t("logistics.linkedOrders")} value={metrics.linkedOrderCount} accent="text-sky-600" />
@@ -138,7 +138,7 @@ export default function LogisticsDriversPage() {
                     <td className="px-4 py-3">{driver.phone || "-"}</td>
                     <td className="px-4 py-3">{driver.ownVehicleType}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${driver.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${driver.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"}`}>
                         {driver.status}
                       </span>
                     </td>

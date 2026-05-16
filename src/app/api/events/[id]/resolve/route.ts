@@ -7,9 +7,9 @@ import prisma from '@/lib/prisma';
  */
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = params;
+  const { id } = await params;
   const body = await request.json();
   const { adminId, reason } = body;
 
@@ -19,18 +19,16 @@ export async function POST(
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Update the Event
       const updated = await tx.integrationEvent.update({
         where: { id },
         data: {
           status: 'RESOLVED',
           lockedBy: null,
           lockedAt: null,
-          errorMessage: `Resolved: ${reason}`
-        }
+          errorMessage: `Resolved: ${reason}`,
+        },
       });
 
-      // 2. Log Audit
       await tx.adminAuditLog.create({
         data: {
           adminId,
@@ -38,8 +36,8 @@ export async function POST(
           entityType: 'IntegrationEvent',
           entityId: id,
           reason,
-          metadata: { finalStatus: 'RESOLVED' }
-        }
+          metadata: { finalStatus: 'RESOLVED' },
+        },
       });
 
       return updated;

@@ -1,7 +1,16 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import bcrypt from 'bcryptjs';
+import { signSession } from '@/lib/session';
+
+const DEMO_ROUTES_ENABLED =
+  process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEMO_ROUTES === 'true';
 
 export async function POST(request: Request) {
+  if (!DEMO_ROUTES_ENABLED) {
+    return NextResponse.json({ success: false, message: 'Not available' }, { status: 404 });
+  }
+
   try {
     const demoEmail = 'demo@dynamiclogistics.com';
     let demoUser = await prisma.user.findUnique({ where: { email: demoEmail } });
@@ -32,27 +41,28 @@ export async function POST(request: Request) {
             data: { name: 'John Doe', phone: '1234567890', address: '123 Fake Street, NY', organizationId: org.id }
         });
 
-        // Provision User
+        // Provision User (demo password is bcrypt-hashed — not stored as plain text)
+        const hashedPassword = await bcrypt.hash('demo-login-only-not-a-real-password', 10);
         demoUser = await prisma.user.create({
             data: {
                name: 'Demo Admin',
                email: demoEmail,
-               password: 'demo_password_not_real_hashed', // Just for Demo
+               password: hashedPassword,
                role: 'MERCHANT_ADMIN',
                organizationId: org.id
             }
         });
     }
 
-    const payload = JSON.stringify({
+    const payload = {
       userId: demoUser.id,
       role: demoUser.role,
       email: demoUser.email,
       name: demoUser.name,
       organizationId: demoUser.organizationId,
       orgId: demoUser.organizationId
-    });
-    const sessionToken = Buffer.from(payload).toString('base64');
+    };
+    const sessionToken = await signSession(payload);
 
     const response = NextResponse.json({ success: true, redirect: '/admin' });
     

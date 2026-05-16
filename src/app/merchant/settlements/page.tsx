@@ -32,7 +32,7 @@ export default function SettlementsPage() {
   const STATS = [
     { label: 'رصيد الحساب الحالي',  value: `${(summary.balance || 0).toLocaleString()} EGP`, icon: CreditCard,  color: '#3b82f6' },
     { label: 'إجمالي COD المحصّل', value: `${(summary.totalCollected || 0).toLocaleString()} EGP`, icon: DollarSign,  color: '#22c55e' },
-    { label: 'إجمالي الأوردرات',   value: summary.totalOrders || 0, icon: TrendingUp,  color: '#f59e0b' },
+    { label: 'إجمالي الأوردرات',   value: summary.totalOrders || 0, icon: TrendingUp,  color: '#6366f1' },
     { label: 'تم التوصيل',          value: summary.deliveredCount || 0, icon: CheckCircle, color: '#8b5cf6' },
   ];
 
@@ -89,7 +89,7 @@ export default function SettlementsPage() {
                     <td style={{ padding: '10px 14px', color: 'var(--text)', fontWeight: 700 }}>{(s.totalCOD || 0).toLocaleString()} EGP</td>
                     <td style={{ padding: '10px 14px', color: '#ef4444', fontWeight: 700 }}>{(s.companyRevenue || 0).toLocaleString()} EGP</td>
                     <td style={{ padding: '10px 14px', color: '#22c55e', fontWeight: 800 }}>{(s.paidToMerchant || 0).toLocaleString()} EGP</td>
-                    <td style={{ padding: '10px 14px', color: '#f59e0b', fontWeight: 700 }}>{(s.remainingBalance || 0).toLocaleString()} EGP</td>
+                    <td style={{ padding: '10px 14px', color: '#6366f1', fontWeight: 700 }}>{(s.remainingBalance || 0).toLocaleString()} EGP</td>
                   </tr>
                 ))}
               </tbody>

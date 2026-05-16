@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/apiResponse';
 import { getErrorMessage } from '@/lib/getErrorMessage';
 import { OrderService, OrderServiceError } from '@/services/order.service';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request, _routeCtx, authCtx) => {
   try {
     const body = await request.json();
     const orderId = typeof body?.orderId === 'string' ? body.orderId.trim() : '';
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
     const updatedOrder = await OrderService.adminReassignOrder({
       orderId,
       driverId,
-      organizationId: request.headers.get('x-organization-id'),
+      organizationId: authCtx.organizationId,
     });
 
     return NextResponse.json(apiSuccess(updatedOrder), { status: 200 });
@@ -28,4 +29,4 @@ export async function POST(request: Request) {
     console.error('Admin reassign driver error:', error);
     return NextResponse.json(apiError(getErrorMessage(error), 500), { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER'] });

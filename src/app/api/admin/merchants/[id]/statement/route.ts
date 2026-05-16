@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+export const GET = withAuth(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
@@ -29,4 +30,4 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT'] });

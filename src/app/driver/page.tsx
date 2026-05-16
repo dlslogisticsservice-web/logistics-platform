@@ -1,15 +1,22 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
+import { getAffectedOrderIds, publishWorkflowSync, subscribeWorkflowSync } from "@/lib/runtime-sync";
+import { getAllowedNextStatuses, isTerminalShipmentStatus, normalizeShipmentStatus } from "@/lib/orders/status";
 
 type Order = { id:string; trackingId:string; customerName:string; customerPhone:string; deliveryAddress:string; governorate:string; codAmount:number; status:string; notes:string|null };
 type GPSStatus = "idle"|"requesting"|"active"|"denied"|"error";
 type DriverSession = { id:string; name:string; phone:string; photoUrl?:string };
 
 const GPS_MS = 30_000;
-const SL: Record<string,string> = { CREATED:"جديد", CONFIRMED:"مؤكد", ASSIGNED:"معيّن", PICKED_UP:"تم الاستلام", IN_TRANSIT:"في الطريق", OUT_FOR_DELIVERY:"خرج للتوصيل", DELIVERED:"تم التوصيل", FAILED:"فشل" };
-const SC: Record<string,string> = { ASSIGNED:"#276EF1", PICKED_UP:"#7356BF", IN_TRANSIT:"#FF6937", OUT_FOR_DELIVERY:"#05944F", DELIVERED:"#05944F", FAILED:"#E11900" };
-const NS: Record<string,string> = { ASSIGNED:"PICKED_UP", PICKED_UP:"IN_TRANSIT", IN_TRANSIT:"OUT_FOR_DELIVERY", OUT_FOR_DELIVERY:"DELIVERED" };
-const NL: Record<string,string> = { ASSIGNED:"استلمت الطرد", PICKED_UP:"في الطريق", IN_TRANSIT:"خرجت للتوصيل", OUT_FOR_DELIVERY:"تم التوصيل" };
+const SL: Record<string,string> = { CREATED:"جديد", CONFIRMED:"مؤكد", ASSIGNED:"معيّن", HANDED_TO_DRIVER:"سُلِّم للسائق", PICKUP_CONFIRMED:"تم تأكيد الاستلام", PICKED_UP:"تم الاستلام", IN_TRANSIT:"في الطريق", OUT_FOR_DELIVERY:"خرج للتوصيل", DELIVERED:"تم التوصيل", FAILED:"فشل", FAILED_DELIVERY:"فشل التوصيل", DELIVERY_REJECTED:"رُفض التوصيل" };
+const SC: Record<string,string> = { ASSIGNED:"#276EF1", HANDED_TO_DRIVER:"#276EF1", PICKUP_CONFIRMED:"#7356BF", PICKED_UP:"#7356BF", IN_TRANSIT:"#6366F1", OUT_FOR_DELIVERY:"#05944F", DELIVERED:"#05944F", FAILED:"#E11900", FAILED_DELIVERY:"#E11900", DELIVERY_REJECTED:"#E11900" };
+const NL: Record<string,string> = { ASSIGNED:"استلمت الطرد", HANDED_TO_DRIVER:"تأكيد استلام الشحنة", PICKUP_CONFIRMED:"خرجت للتوصيل", PICKED_UP:"في الطريق", IN_TRANSIT:"خرجت للتوصيل", OUT_FOR_DELIVERY:"تم التوصيل" };
+const DRIVER_ACTION_PRIORITY = ["PICKUP_CONFIRMED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED"] as const;
+
+function getPrimaryDriverNextStatus(status: string): string | null {
+  const allowed = getAllowedNextStatuses(normalizeShipmentStatus(status));
+  return DRIVER_ACTION_PRIORITY.find((candidate) => allowed.includes(candidate)) || null;
+}
 
 const STEPS = [
   { icon:"📱", title:"مرحباً بك", desc:"تطبيق Dynamic Driver — سريع، موثوق، سهل." },
@@ -48,19 +55,54 @@ export default function DriverApp() {
   const coordsRef = useRef<{lat:number;lng:number}|null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(false);
+  const ordersAbortRef = useRef<AbortController | null>(null);
+  const statusAbortRef = useRef<AbortController | null>(null);
+  const loginAbortRef = useRef<AbortController | null>(null);
+  const proofAbortRef = useRef<AbortController | null>(null);
+  const msgTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deselectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    mountedRef.current = true;
     setMounted(true);
     try {
       const s = localStorage.getItem("dls_driver_session");
       if (s) setSession(JSON.parse(s));
       setDark(localStorage.getItem("dls_theme") !== "light");
+      // Restore photo draft from localStorage
+      const photoDraft = localStorage.getItem("dls_photo_draft");
+      if (photoDraft) setPhoto(photoDraft);
     } catch {}
+
+    return () => {
+      mountedRef.current = false;
+      ordersAbortRef.current?.abort();
+      statusAbortRef.current?.abort();
+      loginAbortRef.current?.abort();
+      proofAbortRef.current?.abort();
+      if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+      if (deselectTimeoutRef.current) clearTimeout(deselectTimeoutRef.current);
+    };
   }, []);
+
+  // Persist photo draft to localStorage whenever it changes
+  useEffect(() => {
+    if (photo) {
+      localStorage.setItem("dls_photo_draft", photo);
+    } else {
+      localStorage.removeItem("dls_photo_draft");
+    }
+  }, [photo]);
 
   const sendLoc = useCallback(async (lat:number, lng:number) => {
     if (!session) return;
-    try { await fetch("/api/driver/location",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({driverId:session.id,latitude:lat,longitude:lng})}); setLastSent(new Date()); } catch {}
+    try {
+      await fetch("/api/driver/location",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({driverId:session.id,latitude:lat,longitude:lng})});
+      if (mountedRef.current) {
+        setLastSent(new Date());
+      }
+    } catch {}
   }, [session]);
 
   const startGPS = useCallback(() => {
@@ -79,41 +121,125 @@ export default function DriverApp() {
     if (timerRef.current) clearInterval(timerRef.current);
   }, []);
 
-  useEffect(() => { if (!session) return; fetchOrders(); startGPS(); return ()=>stopGPS(); }, [session]);
+  useEffect(() => {
+    if (!session) return;
+    void fetchOrders();
+    startGPS();
+    return ()=>stopGPS();
+  }, [session, startGPS, stopGPS]);
+
+  useEffect(() => {
+    if (!session) return;
+
+    return subscribeWorkflowSync((event) => {
+      const affectedOrderIds = getAffectedOrderIds(event);
+      const shouldRefresh = event.driverId === session.id || affectedOrderIds.some((orderId) => orders.some((order) => order.id === orderId));
+
+      if (!shouldRefresh) return;
+
+      void fetchOrders();
+    });
+  }, [session, orders, fetchOrders]);
 
   async function login() {
     if (!phone.trim()) return;
-    setLoggingIn(true); setLoginErr("");
+    loginAbortRef.current?.abort();
+    const controller = new AbortController();
+    loginAbortRef.current = controller;
+    if (mountedRef.current) {
+      setLoggingIn(true);
+      setLoginErr("");
+    }
     try {
-      const r = await fetch("/api/driver/orders?phone="+encodeURIComponent(phone.trim()));
+      const r = await fetch("/api/driver/orders?phone="+encodeURIComponent(phone.trim()), { signal: controller.signal });
       const d = await r.json();
+      if (!mountedRef.current) return;
       if (!r.ok||!d.driver) { setLoginErr("رقم الهاتف غير مسجل."); return; }
       const s:DriverSession = {id:d.driver.id,name:d.driver.name,phone:d.driver.phone};
       setSession(s); localStorage.setItem("dls_driver_session",JSON.stringify(s)); setOrders(d.orders||[]);
-    } catch { setLoginErr("خطأ في الاتصال."); }
-    finally { setLoggingIn(false); }
+    } catch (error: any) {
+      if (error?.name !== 'AbortError' && mountedRef.current) {
+        setLoginErr("خطأ في الاتصال.");
+      }
+    }
+    finally { if (mountedRef.current) setLoggingIn(false); }
   }
 
-  function logout() { stopGPS(); setSession(null); setOrders([]); setSelected(null); localStorage.removeItem("dls_driver_session"); }
+  function logout() {
+    stopGPS();
+    ordersAbortRef.current?.abort();
+    statusAbortRef.current?.abort();
+    loginAbortRef.current?.abort();
+    proofAbortRef.current?.abort();
+    if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+    if (deselectTimeoutRef.current) clearTimeout(deselectTimeoutRef.current);
+    setSession(null); setOrders([]); setSelected(null); setPhoto(null); localStorage.removeItem("dls_driver_session");
+  }
 
   async function fetchOrders() {
-    if (!session) return; setLoading(true);
+    if (!session) return;
+    ordersAbortRef.current?.abort();
+    const controller = new AbortController();
+    ordersAbortRef.current = controller;
+    if (mountedRef.current) {
+      setLoading(true);
+    }
     try {
-      const r = await fetch("/api/driver/orders?driverId="+session.id);
-      const d = await r.json(); setOrders(d.orders||[]);
+      const r = await fetch("/api/driver/orders?driverId="+session.id, { signal: controller.signal });
+      const d = await r.json();
+      if (!mountedRef.current) return;
+      setOrders(d.orders||[]);
       if (selected) { const u=(d.orders||[]).find((o:Order)=>o.id===selected.id); if(u) setSelected(u); }
-    } catch {} finally { setLoading(false); }
+    } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        return;
+      }
+    } finally { if (mountedRef.current) setLoading(false); }
   }
 
   async function doUpdate(orderId:string, status:string, reason?:string) {
-    setUpdating(true); setMsg("");
+    statusAbortRef.current?.abort();
+    const controller = new AbortController();
+    statusAbortRef.current = controller;
+    if (mountedRef.current) {
+      setUpdating(true);
+      setMsg("");
+    }
     try {
-      const r = await fetch("/api/driver/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId,status,driverId:session?.id,failReason:reason})});
+      const r = await fetch("/api/driver/status",{method:"POST",signal: controller.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId,status,driverId:session?.id,failReason:reason})});
       const d = await r.json();
-      if (r.ok) { setMsg(status==="DELIVERED"?"🎉 تم التوصيل!":"✅ تم التحديث"); setFailForm(false); setPhotoForm(false); setFailReason(""); await fetchOrders(); if(status==="DELIVERED") setTimeout(()=>setSelected(null),2000); }
+      if (!mountedRef.current) return;
+      if (r.ok) {
+        publishWorkflowSync({ source:"driver-status", driverId:session?.id, orderId, status, action:"DRIVER_STATUS" });
+        setMsg(status==="DELIVERED"?"🎉 تم التوصيل!":"✅ تم التحديث");
+        setFailForm(false); setPhotoForm(false); setFailReason(""); setPhoto(null);
+        await fetchOrders();
+        if(status==="DELIVERED") {
+          if (deselectTimeoutRef.current) clearTimeout(deselectTimeoutRef.current);
+          deselectTimeoutRef.current = setTimeout(()=>{
+            if (mountedRef.current) {
+              setSelected(null);
+            }
+          },2000);
+        }
+      }
       else setMsg("❌ "+(d.message||"حدث خطأ"));
-    } catch { setMsg("❌ خطأ في الاتصال"); }
-    finally { setUpdating(false); setTimeout(()=>setMsg(""),3500); }
+    } catch (error: any) {
+      if (error?.name !== 'AbortError' && mountedRef.current) {
+        setMsg("❌ خطأ في الاتصال");
+      }
+    }
+    finally {
+      if (mountedRef.current) {
+        setUpdating(false);
+        if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+        msgTimeoutRef.current = setTimeout(()=>{
+          if (mountedRef.current) {
+            setMsg("");
+          }
+        },3500);
+      }
+    }
   }
 
   if (!mounted) return null;
@@ -181,12 +307,12 @@ export default function DriverApp() {
 
   /* ORDER DETAIL */
   if (selected) {
-    const ns=NS[selected.status],nl=NL[selected.status],col=SC[selected.status]||G.muted;
+    const ns=getPrimaryDriverNextStatus(selected.status),nl=NL[selected.status],col=SC[selected.status]||G.muted;
     return (
       <div style={STY.page}>
         <style>{`@keyframes su{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}} @keyframes spin{to{transform:rotate(360deg)}}`}</style>
         <div style={STY.hdr}>
-          <button onClick={()=>{setSelected(null);setFailForm(false);setPhotoForm(false);setMsg("");}} style={{background:G.card2,border:"none",borderRadius:10,padding:"8px 16px",color:G.text,cursor:"pointer",fontWeight:700,fontSize:13}}>← رجوع</button>
+          <button onClick={()=>{setSelected(null);setFailForm(false);setPhotoForm(false);setPhoto(null);setMsg("");}} style={{background:G.card2,border:"none",borderRadius:10,padding:"8px 16px",color:G.text,cursor:"pointer",fontWeight:700,fontSize:13}}>← رجوع</button>
           <span style={{fontFamily:"monospace",color:G.blue,fontWeight:700,fontSize:12}}>{selected.trackingId}</span>
           <span style={{background:col+"30",color:col,borderRadius:20,padding:"4px 12px",fontSize:11,fontWeight:700}}>{SL[selected.status]||selected.status}</span>
         </div>
@@ -202,7 +328,7 @@ export default function DriverApp() {
             </a>
             <p style={{color:G.muted,fontSize:13,margin:"10px 0 0",textAlign:"center"}}>{selected.deliveryAddress}</p>
           </div>
-          {selected.codAmount>0&&<div style={{...STY.card,background:"#1A1200",borderColor:"#F59E0B40"}}><p style={{color:"#F59E0B",fontSize:12,margin:"0 0 4px",fontWeight:700}}>💰 مبلغ التحصيل</p><p style={{fontSize:32,fontWeight:900,color:"#FCD34D",margin:0}}>{selected.codAmount.toLocaleString()} <span style={{fontSize:16}}>EGP</span></p></div>}
+          {selected.codAmount>0&&<div style={{...STY.card,background:"#0f1730",borderColor:"#3B82F640"}}><p style={{color:"#3B82F6",fontSize:12,margin:"0 0 4px",fontWeight:700}}>💰 مبلغ التحصيل</p><p style={{fontSize:32,fontWeight:900,color:"#60A5FA",margin:0}}>{selected.codAmount.toLocaleString()} <span style={{fontSize:16}}>EGP</span></p></div>}
           {selected.notes&&<div style={{...STY.card,background:`${G.blue}10`,borderColor:`${G.blue}30`}}><p style={{color:"#93C5FD",fontSize:13,margin:"0 0 4px",fontWeight:700}}>📝 ملاحظات</p><p style={{margin:0,fontSize:14}}>{selected.notes}</p></div>}
           {msg&&<div style={{background:msg.startsWith("❌")?"#2D0A0A":"#062314",border:`1px solid ${msg.startsWith("❌")?G.red:G.green}`,borderRadius:14,padding:"12px 16px",marginBottom:12,textAlign:"center",fontWeight:700,color:msg.startsWith("❌")?"#FCA5A5":"#6EE7B7"}}>{msg}</div>}
           {ns==="DELIVERED"&&!photoForm?(<button onClick={()=>setPhotoForm(true)} style={{...STY.btn,background:G.green,color:"#fff",marginBottom:12}}>✅ تأكيد التوصيل</button>)
@@ -215,7 +341,7 @@ export default function DriverApp() {
               <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={e=>{const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>setPhoto(ev.target?.result as string);r.readAsDataURL(f);}} />
               {photo&&<img src={photo} alt="proof" style={{width:"100%",borderRadius:12,marginBottom:10,maxHeight:200,objectFit:"cover"}} />}
               <div style={{display:"flex",gap:8,marginTop:8}}>
-                <button onClick={async()=>{if(photo){await fetch("/api/driver/proof",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:selected.id,driverId:session?.id,photoBase64:photo})});}doUpdate(selected.id,"DELIVERED");}} disabled={updating} style={{...STY.btn,background:G.green,color:"#fff",flex:1,padding:"12px",opacity:updating?0.6:1}}>{updating?"...":"✅ تأكيد"}</button>
+                <button onClick={async()=>{if(photo){try{proofAbortRef.current?.abort();const proofController=new AbortController();proofAbortRef.current=proofController;await fetch("/api/driver/proof",{method:"POST",signal:proofController.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:selected.id,driverId:session?.id,photoBase64:photo})});}catch{}}await doUpdate(selected.id,"DELIVERED");}} disabled={updating} style={{...STY.btn,background:G.green,color:"#fff",flex:1,padding:"12px",opacity:updating?0.6:1}}>{updating?"...":"✅ تأكيد"}</button>
                 <button onClick={()=>setPhotoForm(false)} style={{...STY.btn,background:G.card2,color:G.muted,flex:1,padding:"12px"}}>إلغاء</button>
               </div>
             </div>
@@ -241,8 +367,8 @@ export default function DriverApp() {
   }
 
   /* DASHBOARD */
-  const active = orders.filter(o=>!["DELIVERED","FAILED","RETURNED_TO_MERCHANT"].includes(o.status));
-  const done   = orders.filter(o=> ["DELIVERED","FAILED"].includes(o.status));
+  const active = orders.filter(o=>!isTerminalShipmentStatus(o.status));
+  const done   = orders.filter(o=> isTerminalShipmentStatus(o.status));
   const gpsOk  = gps==="active";
 
   return (
@@ -311,7 +437,7 @@ export default function DriverApp() {
               <p style={{color:G.muted,fontSize:13,margin:"0 0 8px"}}>📍 {o.deliveryAddress}</p>
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                 <span style={{fontSize:11,color:G.muted,fontFamily:"monospace"}}>{o.trackingId}</span>
-                {o.codAmount>0&&<span style={{color:"#F59E0B",fontWeight:800,fontSize:14}}>💰 {o.codAmount.toLocaleString()} EGP</span>}
+                {o.codAmount>0&&<span style={{color:"#3B82F6",fontWeight:800,fontSize:14}}>💰 {o.codAmount.toLocaleString()} EGP</span>}
               </div>
               {NL[o.status]&&<div style={{marginTop:10,background:`${G.blue}15`,borderRadius:10,padding:"8px 12px",color:"#93C5FD",fontSize:13,fontWeight:600,textAlign:"center"}}>اضغط: {NL[o.status]}</div>}
             </div>

@@ -68,10 +68,10 @@ export const POST = withAuth(async (req, ctx) => {
     }
 
     if (error instanceof Error && (error as { _statusCode?: number })._statusCode === 404) {
-      return NextResponse.json(apiError('Resource not found', 404), { status: 404 });
+      return NextResponse.json(apiError('Order not found', 404), { status: 404 });
     }
 
     console.error('Assign driver error:', error);
     return NextResponse.json(apiError(getErrorMessage(error), 500), { status: 500 });
   }
-});
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER'] });

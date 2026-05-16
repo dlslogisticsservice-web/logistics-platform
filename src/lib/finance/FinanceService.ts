@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
+import { normalizeShipmentStatus } from '@/modules/orders/shipment_status/constants';
 
 const DELIVERED_FINANCE_FLOW = 'DELIVERED_FINANCE';
 const DEFAULT_COMMISSION_BPS = 1000; // 10.00%
@@ -98,6 +99,7 @@ export class FinanceService {
         where: { id: orderId },
         select: {
           id: true,
+          status: true,
           codAmount: true,
           currency: true,
           merchantId: true,
@@ -108,6 +110,13 @@ export class FinanceService {
 
       if (!order) {
         throw new Error('Order not found.');
+      }
+
+      if (normalizeShipmentStatus(order.status || 'CREATED') !== 'DELIVERED') {
+        return {
+          processed: false,
+          reason: 'ORDER_NOT_DELIVERED',
+        } as const;
       }
 
       if (!order.merchantId) {

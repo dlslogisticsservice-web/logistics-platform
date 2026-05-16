@@ -52,7 +52,7 @@ export default function TeamManagementPage() {
     switch(role) {
        case 'MERCHANT_ADMIN': return <span className="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs font-bold">Admin</span>;
        case 'DRIVER': return <span className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-xs font-bold">Driver</span>;
-       case 'ACCOUNTANT': return <span className="px-2 py-1 bg-amber-100 text-amber-700 rounded text-xs font-bold">Accountant</span>;
+       case 'ACCOUNTANT': return <span className="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs font-bold">Accountant</span>;
        case 'WAREHOUSE_STAFF': return <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-bold">Warehouse Staff</span>;
        default: return <span className="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-bold">{role}</span>;
     }

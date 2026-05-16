@@ -147,7 +147,7 @@ export default function MerchantImportPage() {
                     <td style={{ padding: '9px 12px', color: 'var(--muted)', direction: 'ltr' as const }}>{row.phone}</td>
                     <td style={{ padding: '9px 12px', color: 'var(--muted)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.address}</td>
                     <td style={{ padding: '9px 12px', color: 'var(--muted)' }}>{row.city}</td>
-                    <td style={{ padding: '9px 12px', color: '#fbbf24', fontWeight: 700 }}>{row.amount > 0 ? `${row.amount} EGP` : '—'}</td>
+                    <td style={{ padding: '9px 12px', color: '#3b82f6', fontWeight: 700 }}>{row.amount > 0 ? `${row.amount} EGP` : '—'}</td>
                     <td style={{ padding: '9px 12px', color: 'var(--muted)' }}>{row.notes || '—'}</td>
                   </tr>
                 ))}

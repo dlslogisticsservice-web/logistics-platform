@@ -186,7 +186,7 @@ export default function MerchantsPage() {
       {/* Merchants Table */}
       <div className="bg-[var(--card)] rounded-lg shadow-md border border-[var(--border)] overflow-hidden">
         {organizationStatusMessage && (
-          <div className="mx-4 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+          <div className="mx-4 mt-4 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">
             {organizationStatusMessage}
           </div>
         )}

@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function GET(request: Request) {
+export const GET = withAuth(async (request: Request) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
@@ -16,9 +17,9 @@ export async function GET(request: Request) {
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN'] });
 
-export async function POST(request: Request) {
+export const POST = withAuth(async (request: Request) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
@@ -47,4 +48,4 @@ export async function POST(request: Request) {
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN'] });

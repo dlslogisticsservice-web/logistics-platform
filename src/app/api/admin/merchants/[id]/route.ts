@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+export const DELETE = withAuth(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
@@ -18,9 +19,9 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN'] });
 
-export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+export const PATCH = withAuth(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   try {
     const organizationId = request.headers.get('x-organization-id');
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
@@ -76,4 +77,4 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT'] });

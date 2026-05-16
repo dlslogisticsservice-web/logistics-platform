@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { TrendingUp, Award, CheckCircle, XCircle, RefreshCw } from "lucide-react";
 type D = { id:string; name:string; phone:string; status:string; vehicleType:string; total:number; delivered:number; failed:number; active:number; successRate:number; totalCOD:number; score:number };
-const SC = (s:number) => s>=80?"#22c55e":s>=60?"#f59e0b":"#ef4444";
+const SC = (s:number) => s>=80?"#22c55e":s>=60?"#3b82f6":"#ef4444";
 export default function DriverPerformancePage() {
   const [data, setData] = useState<D[]>([]);
   const [days, setDays] = useState(30);
@@ -30,7 +30,7 @@ export default function DriverPerformancePage() {
         </div>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:20}}>
-        {[{label:"Total Delivered",value:totalDel,color:"#22c55e",icon:CheckCircle},{label:"Total Failed",value:totalFail,color:"#ef4444",icon:XCircle},{label:"Avg Success",value:`${avgRate}%`,color:"#3b82f6",icon:TrendingUp},{label:"Top Driver",value:sorted[0]?.name||"--",color:"#f59e0b",icon:Award}].map(s=>{ const Icon=s.icon; return (<div key={s.label} style={{background:"var(--card)",border:"1px solid var(--border)",borderRadius:16,padding:"14px 18px"}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}><p style={{margin:0,color:"var(--muted)",fontSize:12}}>{s.label}</p><Icon size={16} color={s.color} /></div><p style={{margin:0,fontSize:20,fontWeight:900,color:s.color}}>{s.value}</p></div>);})}
+        {[{label:"Total Delivered",value:totalDel,color:"#22c55e",icon:CheckCircle},{label:"Total Failed",value:totalFail,color:"#ef4444",icon:XCircle},{label:"Avg Success",value:`${avgRate}%`,color:"#3b82f6",icon:TrendingUp},{label:"Top Driver",value:sorted[0]?.name||"--",color:"#3b82f6",icon:Award}].map(s=>{ const Icon=s.icon; return (<div key={s.label} style={{background:"var(--card)",border:"1px solid var(--border)",borderRadius:16,padding:"14px 18px"}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}><p style={{margin:0,color:"var(--muted)",fontSize:12}}>{s.label}</p><Icon size={16} color={s.color} /></div><p style={{margin:0,fontSize:20,fontWeight:900,color:s.color}}>{s.value}</p></div>);})}
       </div>
       <div style={{background:"var(--card)",border:"1px solid var(--border)",borderRadius:20,overflow:"hidden"}}>
         <div style={{padding:"14px 18px",borderBottom:"1px solid var(--border)",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
@@ -43,7 +43,7 @@ export default function DriverPerformancePage() {
         :sorted.length===0?<div style={{padding:40,textAlign:"center",color:"var(--muted)"}}>No data yet</div>
         :sorted.map((d,rank)=>{ const col=SC(d.score); return (
           <div key={d.id} style={{padding:"16px 20px",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}>
-            <div style={{width:36,height:36,borderRadius:"50%",background:rank===0?"#fbbf24":rank===1?"#94a3b8":rank===2?"#cd7c2f":"var(--border)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900,fontSize:14,color:rank<3?"#fff":"var(--muted)",flexShrink:0}}>{rank<3?["ðŸ¥‡","ðŸ¥ˆ","ðŸ¥‰"][rank]:rank+1}</div>
+            <div style={{width:36,height:36,borderRadius:"50%",background:rank===0?"#2563eb":rank===1?"#94a3b8":rank===2?"#7c3aed":"var(--border)",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900,fontSize:14,color:rank<3?"#fff":"var(--muted)",flexShrink:0}}>{rank<3?["ðŸ¥‡","ðŸ¥ˆ","ðŸ¥‰"][rank]:rank+1}</div>
             <div style={{flex:1,minWidth:120}}>
               <p style={{margin:0,fontWeight:800,fontSize:15,color:"var(--text)"}}>{d.name}</p>
               <p style={{margin:"2px 0 0",color:"var(--muted)",fontSize:12}}>{d.phone}</p>
@@ -58,7 +58,7 @@ export default function DriverPerformancePage() {
               </div>
             </div>
             <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
-              {([["Total",d.total,"var(--text)"],["Delivered",d.delivered,"#22c55e"],["Failed",d.failed,"#ef4444"],["COD",`${Math.round(d.totalCOD/1000)}K`,"#fbbf24"]] as [string,any,string][]).map(([l,v,c])=>(<div key={l} style={{textAlign:"center",minWidth:50}}><p style={{margin:0,fontWeight:800,fontSize:14,color:c}}>{v}</p><p style={{margin:"2px 0 0",fontSize:10,color:"var(--muted)"}}>{l}</p></div>))}
+              {([["Total",d.total,"var(--text)"],["Delivered",d.delivered,"#22c55e"],["Failed",d.failed,"#ef4444"],["COD",`${Math.round(d.totalCOD/1000)}K`,"#93c5fd"]] as [string,any,string][]).map(([l,v,c])=>(<div key={l} style={{textAlign:"center",minWidth:50}}><p style={{margin:0,fontWeight:800,fontSize:14,color:c}}>{v}</p><p style={{margin:"2px 0 0",fontSize:10,color:"var(--muted)"}}>{l}</p></div>))}
             </div>
             <div style={{width:56,height:56,borderRadius:16,background:col+"20",border:`2px solid ${col}`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",flexShrink:0}}>
               <p style={{margin:0,fontWeight:900,fontSize:18,color:col}}>{d.score}</p>

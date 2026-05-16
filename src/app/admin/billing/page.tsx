@@ -116,13 +116,13 @@ function UsageBar({ label, current, limit }: { label: string; current: number; l
     <div className="space-y-1">
       <div className="flex justify-between text-sm">
         <span className="text-[var(--muted)]">{label}</span>
-        <span className={`font-semibold ${full ? 'text-red-500' : warn ? 'text-amber-500' : 'text-[var(--text)]'}`}>
+        <span className={`font-semibold ${full ? 'text-red-500' : warn ? 'text-indigo-500' : 'text-[var(--text)]'}`}>
           {current.toLocaleString()} / {limit.toLocaleString()}
         </span>
       </div>
       <div className="h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
         <div
-          className={`h-full rounded-full transition-all ${full ? 'bg-red-500' : warn ? 'bg-amber-500' : 'bg-indigo-500'}`}
+          className={`h-full rounded-full transition-all ${full ? 'bg-red-500' : warn ? 'bg-indigo-500' : 'bg-indigo-500'}`}
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -236,7 +236,7 @@ export default function BillingPage() {
         <div className={`rounded-xl border p-4 text-sm font-medium ${
           statusMsg.includes('successful')
             ? 'bg-green-50 border-green-200 text-green-800 dark:bg-green-950/30 dark:text-green-300'
-            : 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300'
+            : 'bg-indigo-50 border-indigo-200 text-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-300'
         }`}>
           {statusMsg}
         </div>

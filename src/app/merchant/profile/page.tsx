@@ -29,7 +29,7 @@ export default function MerchantProfilePage() {
 
   const STATUS_MAP: Record<string, { label: string; color: string }> = {
     ACTIVE:       { label: 'نشط',       color: '#22c55e' },
-    PENDING:      { label: 'قيد المراجعة', color: '#f59e0b' },
+    PENDING:      { label: 'قيد المراجعة', color: '#6366f1' },
     UNDER_REVIEW: { label: 'تحت المراجعة', color: '#3b82f6' },
     REJECTED:     { label: 'موقوف',     color: '#ef4444' },
   };

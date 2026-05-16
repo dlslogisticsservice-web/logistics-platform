@@ -3,13 +3,14 @@ import { apiError, apiSuccess } from '@/lib/apiResponse';
 import { getErrorMessage } from '@/lib/getErrorMessage';
 import { OrderService, OrderServiceError } from '@/services/order.service';
 import { getTenantContext } from '@/lib/tenant/context';
-import { getServerSession } from '@/lib/auth';
 import { extractAuditContext, extractSystemAuditContext } from '@/lib/orders/audit-context';
+import { withAuth } from '@/lib/api/withAuth';
 
-export async function GET(
+export const GET = withAuth(async (
   _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+  context: { params: Promise<{ id: string }> },
+  _authCtx
+) => {
   try {
     const { id } = await context.params;
     const order = await OrderService.getTrackingDetails(id);
@@ -18,17 +19,18 @@ export async function GET(
   } catch (error) {
     return NextResponse.json(apiError(getErrorMessage(error), 500), { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER', 'ACCOUNTANT', 'MERCHANT'] });
 
-export async function PATCH(
+export const PATCH = withAuth(async (
   request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+  context: { params: Promise<{ id: string }> },
+  ctx
+) => {
   try {
     const { id } = await context.params;
     const body = await request.json();
     const tenantContext = await getTenantContext(request);
-    const session = await getServerSession();
+    const session = ctx.session;
 
     const auditContext = session?.user
       ? extractAuditContext({
@@ -86,4 +88,4 @@ export async function PATCH(
     console.error('Order update error:', error);
     return NextResponse.json(apiError(getErrorMessage(error), 500), { status: 500 });
   }
-}
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'DISPATCHER', 'WAREHOUSE_MANAGER'] });

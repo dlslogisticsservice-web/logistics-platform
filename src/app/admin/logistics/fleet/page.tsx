@@ -83,7 +83,7 @@ export default function LogisticsFleetPage() {
         <MetricCard label={t("logistics.totalFleet")} value={metrics.total} />
         <MetricCard label={t("logistics.statusInService")} value={metrics.inService} accent="text-indigo-600" />
         <MetricCard label={t("logistics.statusAvailable")} value={metrics.available} accent="text-emerald-600" />
-        <MetricCard label={t("logistics.statusMaintenance")} value={metrics.maintenance} accent="text-amber-600" />
+        <MetricCard label={t("logistics.statusMaintenance")} value={metrics.maintenance} accent="text-indigo-600" />
       </div>
 
       {actionMessage && (
@@ -120,7 +120,7 @@ export default function LogisticsFleetPage() {
                     <td className="px-4 py-3">{vehicle.type}</td>
                     <td className="px-4 py-3 font-mono">{vehicle.plateNumber}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${vehicle.status === "IN_SERVICE" ? "bg-indigo-100 text-indigo-700" : vehicle.status === "MAINTENANCE" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}>
+                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${vehicle.status === "IN_SERVICE" ? "bg-indigo-100 text-indigo-700" : vehicle.status === "MAINTENANCE" ? "bg-indigo-100 text-indigo-700" : "bg-emerald-100 text-emerald-700"}`}>
                         {vehicle.status}
                       </span>
                     </td>

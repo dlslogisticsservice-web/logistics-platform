@@ -48,7 +48,7 @@ export default function DriverConfigPage() {
     finally { setSaving(false); setTimeout(() => setMsg(""), 4000); }
   }
 
-  const STATUS_COLOR: Record<string,string> = { AVAILABLE:"#10b981", BUSY:"#f59e0b", OFFLINE:"#6b7280", ON_DELIVERY:"#3b82f6" };
+  const STATUS_COLOR: Record<string,string> = { AVAILABLE:"#10b981", BUSY:"#3b82f6", OFFLINE:"#6b7280", ON_DELIVERY:"#3b82f6" };
 
   const projectedMonthly = Math.round(form.pricePerOrder * (form.bonusTarget || 20) * (1 + form.bonusRate / 100));
 

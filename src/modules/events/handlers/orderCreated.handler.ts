@@ -2,6 +2,7 @@ import { ShipmentEvent } from '../types';
 import prisma from '@/lib/prisma';
 import { emitRealtimeEvent } from '@/lib/socket-client';
 import { OrderService } from '@/services/order.service';
+import { extractSystemAuditContext } from '@/lib/orders/audit-context';
 
 export const handleOrderCreated = async (event: ShipmentEvent) => {
   const { orderId } = event.payload;
@@ -31,21 +32,41 @@ export const handleOrderCreated = async (event: ShipmentEvent) => {
     // Real-time: Notify about new order
     emitRealtimeEvent('order_created', { orderId });
 
-    // 2. Auto Driver Assignment Logic
+    // 2. Auto Driver Assignment Logic — scoped to order's organization
     console.log(`[Handler: ORDER_CREATED] Searching for available drivers...`);
+
+    // Fetch order org/tenant context for proper tenant scoping
+    const orderCtx = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { organizationId: true, tenantId: true },
+    });
+
+    if (!orderCtx?.organizationId) {
+      console.warn(`[Handler: ORDER_CREATED] Cannot auto-assign — missing organizationId for order ${orderId}`);
+      return;
+    }
+
     const availableDriver = await prisma.driver.findFirst({
       where: {
-        status: "AVAILABLE"
-      }
+        status: 'AVAILABLE',
+        organizationId: orderCtx.organizationId,
+      },
     });
 
     if (availableDriver) {
       console.log(`[Handler: ORDER_CREATED] Found driver: ${availableDriver.name} (${availableDriver.id}). Assigning...`);
 
+      const auditContext = extractSystemAuditContext({
+        organizationId: orderCtx.organizationId,
+        tenantId: orderCtx.tenantId ?? undefined,
+        source: 'AUTO_ASSIGN',
+      });
+
       const assignment = await OrderService.assignDriver({
         orderId,
         driverId: availableDriver.id,
         source: 'AUTO',
+        auditContext,
       });
 
       if (!assignment.applied) {

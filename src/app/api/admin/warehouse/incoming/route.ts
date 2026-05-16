@@ -32,6 +32,14 @@ export async function GET(request: Request) {
       warehouseId,
       branchId,
       status: warehouseStatus,
+      // FIX: Exclude terminal delivery-state orders from all warehouse incoming views.
+      deliveryStatusNotIn: [
+        'DELIVERED',
+        'FAILED',
+        'FAILED_DELIVERY',
+        'DELIVERY_REJECTED',
+        'RETURNED',
+      ],
       search,
       page,
       pageSize: limit,

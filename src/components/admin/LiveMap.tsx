@@ -35,47 +35,47 @@ export function LiveMap() {
     <div className="w-full relative">
       <div className="flex items-center justify-between mb-3 px-1">
         <div>
-          <h3 className="text-sm font-bold text-slate-800 uppercase tracking-tight">Live Fleet Monitor</h3>
-          <p className="text-[10px] text-[var(--muted)]">Real-time OpenStreetMap Tracking (No API Key)</p>
+          <h3 className="text-sm font-bold uppercase tracking-tight" style={{ color: 'var(--text)' }}>Live Fleet Monitor</h3>
+          <p className="text-[10px]" style={{ color: 'var(--muted)' }}>Real-time OpenStreetMap Tracking (No API Key)</p>
         </div>
         <div className="flex items-center gap-2">
           {status === 'connecting' ? (
-            <span className="text-[10px] font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded border" style={{ color: 'var(--muted)', background: 'rgba(255,255,255,0.03)', borderColor: 'var(--border)' }}>
               CONNECTING...
             </span>
           ) : (
-            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded border" style={{ color: 'var(--accent)', background: 'rgba(255,106,61,0.10)', borderColor: 'rgba(255,106,61,0.18)' }}>
               {driversArray.length} DRIVERS ONLINE
             </span>
           )}
-          <span className={`flex h-2 w-2 rounded-full ${status === 'connected' ? 'bg-green-500 animate-pulse' : 'bg-amber-500'}`}></span>
+          <span className={`flex h-2 w-2 rounded-full ${status === 'connected' ? 'bg-green-500 animate-pulse' : 'bg-blue-500'}`}></span>
         </div>
       </div>
 
       {selectedDriverId && (
-        <div className="absolute top-16 left-1/2 transform -translate-x-1/2 z-[1000] bg-white border border-green-200 shadow-lg rounded-lg px-4 py-2 flex items-center gap-3 animate-fade-in">
+        <div className="absolute top-16 left-1/2 transform -translate-x-1/2 z-[1000] border shadow-lg rounded-2xl px-4 py-2 flex items-center gap-3 animate-fade-in" style={{ background: 'linear-gradient(180deg, rgba(22,22,27,0.98), rgba(17,17,20,0.96))', borderColor: 'rgba(255,106,61,0.18)', boxShadow: '0 16px 40px rgba(0,0,0,0.32)' }}>
           <div className="h-2 w-2 bg-green-500 rounded-full animate-pulse" />
-          <span className="text-sm font-medium text-slate-700">Auto-assigned to Driver {selectedDriverId.slice(0, 8)}</span>
-          <button onClick={() => setSelectedDriverId(null)} className="ml-2 text-slate-400 hover:text-slate-600">&times;</button>
+          <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>Auto-assigned to Driver {selectedDriverId.slice(0, 8)}</span>
+          <button onClick={() => setSelectedDriverId(null)} className="ml-2" style={{ color: 'var(--muted)' }}>&times;</button>
         </div>
       )}
 
-      <div className="h-[500px] w-full rounded-xl overflow-hidden border border-slate-200 shadow-sm z-0 relative">
+      <div className="h-[500px] w-full rounded-2xl overflow-hidden border shadow-sm z-0 relative" style={{ borderColor: 'var(--border)', boxShadow: 'var(--shadow-sm)', background: 'linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01))' }}>
         {status === 'connecting' && driversArray.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center bg-slate-50/80 z-[400] backdrop-blur-sm">
+          <div className="absolute inset-0 flex items-center justify-center z-[400] backdrop-blur-sm" style={{ background: 'rgba(11,11,15,0.72)' }}>
             <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">Connecting to tracking service...</p>
+              <div className="w-8 h-8 border-4 rounded-full animate-spin" style={{ borderColor: 'rgba(255,106,61,0.20)', borderTopColor: 'var(--primary)' }} />
+              <p className="text-sm font-medium" style={{ color: 'var(--muted)' }}>Connecting to tracking service...</p>
             </div>
           </div>
         )}
 
         {status === 'connected' && driversArray.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center bg-slate-50 z-[400]">
+          <div className="absolute inset-0 flex items-center justify-center z-[400]" style={{ background: 'rgba(11,11,15,0.76)' }}>
             <div className="flex flex-col items-center gap-2">
               <span className="text-4xl">🗺️</span>
-              <p className="text-sm font-medium text-slate-600">No drivers currently online.</p>
-              <p className="text-xs text-slate-400">Waiting for driver updates...</p>
+              <p className="text-sm font-medium" style={{ color: 'var(--muted)' }}>No drivers currently online.</p>
+              <p className="text-xs" style={{ color: 'var(--muted)' }}>Waiting for driver updates...</p>
             </div>
           </div>
         )}
@@ -102,14 +102,14 @@ export function LiveMap() {
             >
               <Popup>
                 <div className="text-xs p-1">
-                  <p className="font-bold text-slate-800 mb-1 flex justify-between items-center">
+                  <p className="font-bold mb-1 flex justify-between items-center" style={{ color: 'var(--text)' }}>
                     <span>Driver: {driver.driverId.slice(0, 8)}</span>
-                    {driver.driverId === selectedDriverId && <span className="text-[9px] bg-green-100 text-green-700 px-1 py-0.5 rounded">Selected</span>}
+                    {driver.driverId === selectedDriverId && <span className="text-[9px] px-1 py-0.5 rounded" style={{ background: 'rgba(101,212,110,0.14)', color: 'var(--success)', border: '1px solid rgba(101,212,110,0.18)' }}>Selected</span>}
                   </p>
-                  <div className="flex flex-col gap-1 text-[var(--muted)]">
+                  <div className="flex flex-col gap-1" style={{ color: 'var(--muted)' }}>
                     <span>Lat: {driver.location.lat.toFixed(5)}</span>
                     <span>Lng: {driver.location.lng.toFixed(5)}</span>
-                    <span className="mt-1 pt-1 border-t border-slate-100 text-[9px] italic text-slate-400">
+                    <span className="mt-1 pt-1 border-t text-[9px] italic" style={{ borderColor: 'var(--border)', color: 'var(--muted)' }}>
                       Updated: {new Date(driver.timestamp).toLocaleTimeString()}
                     </span>
                   </div>
@@ -118,7 +118,8 @@ export function LiveMap() {
                       e.stopPropagation();
                       setSelectedDriverId(driver.driverId);
                     }}
-                    className="mt-2 w-full text-[10px] bg-blue-50 text-blue-600 font-medium py-1 rounded border border-blue-100 hover:bg-blue-100 transition-colors"
+                    className="mt-2 w-full text-[10px] font-medium py-1 rounded border transition-colors"
+                    style={{ background: 'rgba(255,106,61,0.10)', color: 'var(--accent)', borderColor: 'rgba(255,106,61,0.18)' }}
                   >
                     Simulate Auto-Assign
                   </button>

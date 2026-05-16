@@ -81,7 +81,7 @@ export default function OrderForm() {
             value={merchantId}
             onChange={(e) => setMerchantId(e.target.value)}
             required
-            className="w-full p-2 border rounded-lg dark:bg-slate-800"
+            className="ds-input"
           >
             <option value="">Select merchant</option>
             {merchants.map((merchant) => (
@@ -93,35 +93,35 @@ export default function OrderForm() {
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">Customer Name *</label>
-          <input name="customerName" required className="w-full p-2 border rounded-lg dark:bg-slate-800" />
+          <input name="customerName" required className="ds-input" />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">Phone *</label>
-          <input name="customerPhone" required className="w-full p-2 border rounded-lg dark:bg-slate-800" />
+          <input name="customerPhone" required className="ds-input" />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">Email</label>
-          <input name="customerEmail" type="email" className="w-full p-2 border rounded-lg dark:bg-slate-800" />
+          <input name="customerEmail" type="email" className="ds-input" />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">City *</label>
-          <input name="city" required className="w-full p-2 border rounded-lg dark:bg-slate-800" />
+          <input name="city" required className="ds-input" />
         </div>
         <div className="md:col-span-2">
           <label className="block text-sm font-medium mb-1">Delivery Address *</label>
-          <textarea name="deliveryAddress" required className="w-full p-2 border rounded-lg dark:bg-slate-800" rows={2} />
+          <textarea name="deliveryAddress" required className="ds-input" rows={2} />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">COD Amount (EGP)</label>
-          <input name="codAmount" type="number" step="0.01" className="w-full p-2 border rounded-lg dark:bg-slate-800" />
+          <input name="codAmount" type="number" step="0.01" className="ds-input" />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">Product Name *</label>
-          <input name="productName" required className="w-full p-2 border rounded-lg dark:bg-slate-800" />
+          <input name="productName" required className="ds-input" />
         </div>
         <div>
           <label className="block text-sm font-medium mb-1">Notes</label>
-          <input name="notes" className="w-full p-2 border rounded-lg dark:bg-slate-800" />
+          <input name="notes" className="ds-input" />
         </div>
         <div className="md:col-span-2">
           <Button type="submit" disabled={loading} className="w-full">

@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { emailField, safeString } from '@/lib/api/validation';
+import { signSession } from '@/lib/session';
+import { registrationRateLimiter, getRateLimitId, applyRateLimitHeaders } from '@/lib/rate-limit';
 
 const registerSchema = z.object({
   email: emailField,
@@ -16,6 +18,16 @@ const registerSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const limitResult = registrationRateLimiter.check(getRateLimitId(request, 'register'));
+  if (!limitResult.allowed) {
+    const headers = new Headers({ 'Content-Type': 'application/json' });
+    applyRateLimitHeaders(headers, limitResult, 5);
+    return new NextResponse(
+      JSON.stringify({ success: false, message: 'Too many registration attempts. Please try again later.' }),
+      { status: 429, headers }
+    );
+  }
+
   try {
     let body: unknown;
     try {
@@ -74,7 +86,7 @@ export async function POST(request: Request) {
       organizationId: organization.id,
       orgId: organization.id,
     };
-    const sessionToken = btoa(JSON.stringify(sessionPayload));
+    const sessionToken = await signSession(sessionPayload);
 
     const response = NextResponse.json({
       success: true,

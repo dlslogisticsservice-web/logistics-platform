@@ -30,49 +30,6 @@ function toPointDistanceSquared(
   return dLat * dLat + dLng * dLng;
 }
 
-function buildMockOrders(): ClusterPoint[] {
-  return [
-    { id: 'mock-order-1', lat: 30.0471, lng: 31.2382 },
-    { id: 'mock-order-2', lat: 30.043, lng: 31.2315 },
-    { id: 'mock-order-3', lat: 30.0528, lng: 31.2441 },
-    { id: 'mock-order-4', lat: 30.0394, lng: 31.2278 },
-    { id: 'mock-order-5', lat: 30.0335, lng: 31.2196 },
-    { id: 'mock-order-6', lat: 30.0584, lng: 31.2535 },
-  ];
-}
-
-function buildMockDrivers(): DriverPoint[] {
-  return [
-    {
-      id: 'mock-driver-1',
-      name: 'Driver One',
-      phone: '01000000001',
-      status: 'AVAILABLE',
-      vehicleType: 'Car',
-      lat: 30.045,
-      lng: 31.236,
-    },
-    {
-      id: 'mock-driver-2',
-      name: 'Driver Two',
-      phone: '01000000002',
-      status: 'AVAILABLE',
-      vehicleType: 'Motorbike',
-      lat: 30.038,
-      lng: 31.225,
-    },
-    {
-      id: 'mock-driver-3',
-      name: 'Driver Three',
-      phone: '01000000003',
-      status: 'AVAILABLE',
-      vehicleType: 'Van',
-      lat: 30.055,
-      lng: 31.248,
-    },
-  ];
-}
-
 function assignNearestDrivers(clusters: ClusterResult[], drivers: DriverPoint[]): ClusterWithDriver[] {
   const availableDriverIds = new Set(drivers.map((driver) => driver.id));
 
@@ -176,15 +133,10 @@ async function loadDriversFromDb(request: Request): Promise<DriverPoint[]> {
 
 export async function POST(request: Request) {
   try {
-    let [points, drivers] = await Promise.all([
+    const [points, drivers] = await Promise.all([
       loadOrdersFromDb(request),
       loadDriversFromDb(request),
     ]);
-
-    if (drivers.length === 0 || points.length === 0) {
-      points = points.length > 0 ? points : buildMockOrders();
-      drivers = drivers.length > 0 ? drivers : buildMockDrivers();
-    }
 
     if (drivers.length === 0 || points.length === 0) {
       return NextResponse.json([] as ClusterWithDriver[]);
@@ -197,12 +149,9 @@ export async function POST(request: Request) {
     return NextResponse.json(withDrivers);
   } catch (error) {
     console.error('POST /api/clustering/run failed:', error);
-
-    const mockPoints = buildMockOrders();
-    const mockDrivers = buildMockDrivers();
-    const clusters = runKMeans(mockPoints, mockDrivers.length);
-    const withDrivers = assignNearestDrivers(clusters, mockDrivers);
-
-    return NextResponse.json(withDrivers);
+    return NextResponse.json(
+      { success: false, message: 'Failed to build clustering results' },
+      { status: 500 }
+    );
   }
 }

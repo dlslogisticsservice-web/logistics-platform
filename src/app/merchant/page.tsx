@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Package, TrendingUp, Clock, CheckCircle, XCircle, DollarSign, RefreshCw, ArrowRight } from 'lucide-react';
 
 type MerchantSession = { merchantId: string; companyName: string; merchantName: string };
@@ -14,7 +14,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 const STATUS_COLOR: Record<string, string> = {
   CREATED: '#64748b', CONFIRMED: '#3b82f6', ASSIGNED: '#8b5cf6',
-  PICKED_UP: '#06b6d4', IN_TRANSIT: '#f59e0b', OUT_FOR_DELIVERY: '#f97316',
+  PICKED_UP: '#06b6d4', IN_TRANSIT: '#6366f1', OUT_FOR_DELIVERY: '#8b5cf6',
   DELIVERED: '#22c55e', FAILED: '#ef4444', RETURN_REQUESTED: '#dc2626',
 };
 
@@ -23,6 +23,17 @@ export default function MerchantDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<Stats>({ total: 0, active: 0, delivered: 0, failed: 0, totalCOD: 0, pendingCOD: 0 });
+  const mountedRef = useRef(false);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+  const fetchRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      fetchAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -33,14 +44,30 @@ export default function MerchantDashboard() {
 
   useEffect(() => {
     if (!session) return;
-    fetchOrders();
+    void fetchOrders(session.merchantId);
   }, [session]);
 
-  async function fetchOrders() {
-    setLoading(true);
+  const fetchOrders = useCallback(async (merchantIdOverride?: string) => {
+    const activeMerchantId = merchantIdOverride || session?.merchantId;
+    if (!activeMerchantId) {
+      return;
+    }
+
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+    const requestId = ++fetchRequestIdRef.current;
+
+    if (mountedRef.current) {
+      setLoading(true);
+    }
+
     try {
-      const res = await fetch('/api/merchant/orders?merchantId=' + session!.merchantId + '&limit=5');
+      const res = await fetch('/api/merchant/orders?merchantId=' + activeMerchantId + '&limit=5', { signal: controller.signal });
       const data = await res.json();
+      if (!mountedRef.current || requestId !== fetchRequestIdRef.current) {
+        return;
+      }
       const all = data.orders || [];
       setOrders(all);
       setStats({
@@ -51,12 +78,20 @@ export default function MerchantDashboard() {
         totalCOD:   all.reduce((s: number, o: any) => s + (o.codAmount || 0), 0),
         pendingCOD: all.filter((o: any) => o.status !== 'DELIVERED').reduce((s: number, o: any) => s + (o.codAmount || 0), 0),
       });
-    } catch {} finally { setLoading(false); }
-  }
+    } catch (error: any) {
+      if (error?.name === 'AbortError') {
+        return;
+      }
+    } finally {
+      if (mountedRef.current && requestId === fetchRequestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [session?.merchantId]);
 
   const STAT_CARDS = [
     { label: 'إجمالي الأوردرات', value: stats.total,     icon: Package,      color: '#3b82f6' },
-    { label: 'نشطة',            value: stats.active,     icon: Clock,        color: '#f59e0b' },
+    { label: 'نشطة',            value: stats.active,     icon: Clock,        color: '#6366f1' },
     { label: 'تم التوصيل',      value: stats.delivered,  icon: CheckCircle,  color: '#22c55e' },
     { label: 'فشل التوصيل',     value: stats.failed,     icon: XCircle,      color: '#ef4444' },
   ];
@@ -95,7 +130,7 @@ export default function MerchantDashboard() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 24 }}>
         {[
           { label: 'إجمالي COD المتوقع', value: stats.totalCOD,   color: '#22c55e' },
-          { label: 'COD قيد التحصيل',    value: stats.pendingCOD, color: '#f59e0b' },
+          { label: 'COD قيد التحصيل',    value: stats.pendingCOD, color: '#6366f1' },
         ].map(c => (
           <div key={c.label} style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 12 }}>
             <DollarSign size={24} color={c.color} />
@@ -131,7 +166,7 @@ export default function MerchantDashboard() {
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>آخر الأوردرات</h2>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={fetchOrders} style={{ background: 'var(--background)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', color: 'var(--muted)' }}>
+            <button onClick={() => { void fetchOrders(); }} style={{ background: 'var(--background)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', color: 'var(--muted)' }}>
               <RefreshCw size={14} />
             </button>
             <a href="/merchant/orders" style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'var(--primary)', color: '#fff', textDecoration: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 700 }}>
@@ -163,7 +198,7 @@ export default function MerchantDashboard() {
                     <td style={{ padding: '10px 14px', fontFamily: 'monospace', color: 'var(--primary)', fontWeight: 700, whiteSpace: 'nowrap' }}>{o.trackingId}</td>
                     <td style={{ padding: '10px 14px', color: 'var(--text)', fontWeight: 600 }}>{o.customerName}</td>
                     <td style={{ padding: '10px 14px', color: 'var(--muted)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.deliveryAddress}</td>
-                    <td style={{ padding: '10px 14px', color: '#fbbf24', fontWeight: 800, whiteSpace: 'nowrap' }}>{o.codAmount > 0 ? `${o.codAmount.toLocaleString()} EGP` : '—'}</td>
+                    <td style={{ padding: '10px 14px', color: '#3b82f6', fontWeight: 800, whiteSpace: 'nowrap' }}>{o.codAmount > 0 ? `${o.codAmount.toLocaleString()} EGP` : '—'}</td>
                     <td style={{ padding: '10px 14px' }}>
                       <span style={{ background: (STATUS_COLOR[o.status] || '#64748b') + '25', color: STATUS_COLOR[o.status] || '#64748b', borderRadius: 8, padding: '3px 10px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>
                         {STATUS_LABELS[o.status] || o.status}

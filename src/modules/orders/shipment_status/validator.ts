@@ -19,6 +19,36 @@ export function isShipmentStatus(status: string): status is ShipmentStatus {
   return Object.prototype.hasOwnProperty.call(SHIPMENT_STATUS_TRANSITIONS, status);
 }
 
+// Terminal states that cannot transition to anything else.
+// DELIVERED is a hard operational terminal: no regression allowed.
+const HARD_TERMINAL_STATUSES = new Set<string>(['DELIVERED']);
+
+// States from which FAILED is a valid transition.
+const ALLOWED_SOURCES_FOR_FAILED = new Set<string>([
+  'CREATED',
+  'PICKUP_REQUESTED',
+  'HANDED_TO_DRIVER',
+  'PICKUP_CONFIRMED',
+  'PICKED_UP',
+  'IN_TRANSIT',
+  'OUT_FOR_DELIVERY',
+  'DELIVERY_REJECTED',
+]);
+
+// States from which RETURNED is a valid transition.
+const ALLOWED_SOURCES_FOR_RETURNED = new Set<string>([
+  'CREATED',
+  'PICKUP_REQUESTED',
+  'HANDED_TO_DRIVER',
+  'PICKUP_CONFIRMED',
+  'PICKED_UP',
+  'IN_TRANSIT',
+  'OUT_FOR_DELIVERY',
+  'FAILED',
+  'FAILED_DELIVERY',
+  'DELIVERY_REJECTED',
+]);
+
 export function canTransitionStatus(
   currentStatus: string | ShipmentStatus,
   nextStatus: string | ShipmentStatus
@@ -30,9 +60,17 @@ export function canTransitionStatus(
     return false;
   }
 
+  // Hard terminal: DELIVERED cannot transition to anything.
+  if (HARD_TERMINAL_STATUSES.has(currStr)) {
+    return false;
+  }
+
   const normalizedTo = normalizeShipmentStatus(nextStr);
-  if (normalizedTo === 'FAILED' || normalizedTo === 'RETURNED') {
-    return true;
+  if (normalizedTo === 'FAILED') {
+    return ALLOWED_SOURCES_FOR_FAILED.has(currStr);
+  }
+  if (normalizedTo === 'RETURNED') {
+    return ALLOWED_SOURCES_FOR_RETURNED.has(currStr);
   }
 
   const allowedNext = SHIPMENT_STATUS_TRANSITIONS[currStr as keyof typeof SHIPMENT_STATUS_TRANSITIONS] || [];
@@ -47,8 +85,16 @@ export function isValidTransition(from: string, to: string): boolean {
     return false;
   }
 
-  if (normalizedTo === 'FAILED' || normalizedTo === 'RETURNED') {
-    return true;
+  // Hard terminal: DELIVERED cannot transition to anything.
+  if (HARD_TERMINAL_STATUSES.has(normalizedFrom)) {
+    return false;
+  }
+
+  if (normalizedTo === 'FAILED') {
+    return ALLOWED_SOURCES_FOR_FAILED.has(normalizedFrom);
+  }
+  if (normalizedTo === 'RETURNED') {
+    return ALLOWED_SOURCES_FOR_RETURNED.has(normalizedFrom);
   }
 
   return (SHIPMENT_STATUS_TRANSITIONS[normalizedFrom] ?? []).includes(normalizedTo);

@@ -19,7 +19,8 @@ export default function BackButton({ fallback = "/admin", label = "Back" }: Back
   return (
     <button
       onClick={handleBack}
-      className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors group"
+      className="inline-flex items-center gap-1.5 text-sm font-semibold transition-colors group"
+      style={{ color: 'var(--muted)' }}
     >
       <ArrowLeft
         size={16}

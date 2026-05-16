@@ -11,6 +11,7 @@ import { fetchWithClientCache, invalidateClientCache } from "@/lib/http/clientCa
 import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
 import {
   getShipmentStatusLabel,
+  getAllowedNextStatuses,
   isAssignableShipmentStatus,
   isDeliveredShipmentStatus,
   isDeliveryActiveShipmentStatus,
@@ -21,6 +22,7 @@ import {
   STATUS_LABELS,
   type ShipmentStatus,
 } from "@/lib/orders/status";
+import { SHIPMENT_STATUS_FLOW } from "@/modules/orders/shipment_status/constants";
 
 interface StatusHistoryEntry {
   status: string;
@@ -40,6 +42,9 @@ interface Driver {
 interface Merchant {
   id: string;
   name: string;
+  companyName?: string | null;
+  shippingStatus?: string | null;
+  isActive?: boolean;
 }
 
 interface LogisticsOrder {
@@ -166,9 +171,7 @@ function mapApiOrderToLogisticsOrder(order: ApiOrderRecord): LogisticsOrder {
   };
 }
 
-const MERCHANTS_STORAGE_KEY = "logistics_demo_merchants_v1";
-
-const STATUS_FLOW: ShipmentStatus[] = [...(LEGACY_STATUS_FLOW as any)];
+const STATUS_FLOW: ShipmentStatus[] = [...SHIPMENT_STATUS_FLOW];
 
 const MOCK_DRIVERS: Driver[] = [
   { id: "drv_1", name: "Ahmed Hassan", status: "BUSY", outsourced: false },
@@ -176,13 +179,6 @@ const MOCK_DRIVERS: Driver[] = [
   { id: "drv_3", name: "Omar Khaled", status: "BUSY", outsourced: true, company: "Swift Outsource" },
   { id: "drv_4", name: "Kareem Hany", status: "AVAILABLE", outsourced: false },
   { id: "drv_5", name: "Mazen Adel", status: "AVAILABLE", outsourced: true, company: "Rapid Partner" },
-];
-
-const MOCK_MERCHANTS: Merchant[] = [
-  { id: "mer_1", name: "Nile Store" },
-  { id: "mer_2", name: "Fresh Basket" },
-  { id: "mer_3", name: "HomePlus" },
-  { id: "mer_4", name: "TechHive" },
 ];
 
 const MOCK_ORDERS: LogisticsOrder[] = [
@@ -307,25 +303,6 @@ const MOCK_ORDERS: LogisticsOrder[] = [
   },
 ];
 
-function readJson<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") {
-    return fallback;
-  }
-
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) {
-      localStorage.setItem(key, JSON.stringify(fallback));
-      return fallback;
-    }
-    const parsed = JSON.parse(raw);
-    return parsed as T;
-  } catch (error) {
-    console.warn("[Orders] Failed to parse localStorage key:", key, error);
-    return fallback;
-  }
-}
-
 function deriveDriverStatuses(drivers: Driver[], orders: LogisticsOrder[]): Driver[] {
   return drivers.map((driver) => {
     const hasActiveOrder = orders.some(
@@ -341,6 +318,51 @@ function pickValue(row: Record<string, unknown>, keys: string[]): string {
   if (!match) return "";
   const value = row[match];
   return typeof value === "string" ? value.trim() : String(value ?? "").trim();
+}
+
+function normalizeLocalizedDigits(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (char) => String(char.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (char) => String(char.charCodeAt(0) - 0x06F0))
+    .replace(/[٫٬]/g, (char) => (char === '٫' ? '.' : ','));
+}
+
+function normalizeFormPhone(value: string): string {
+  const digitsOnly = normalizeLocalizedDigits(value).replace(/[^\d+]/g, '');
+  return digitsOnly
+    .replace(/^\+20/, '0')
+    .replace(/^20(\d{9,10})$/, '0$1');
+}
+
+function parseLocalizedAmount(value: string): number {
+  const normalized = normalizeLocalizedDigits(value)
+    .replace(/,/g, '')
+    .trim();
+
+  if (!normalized) {
+    return Number.NaN;
+  }
+
+  return Number(normalized);
+}
+
+function mapApiMerchantToOption(record: Record<string, unknown>): Merchant | null {
+  const id = String(record.id || '').trim();
+  if (!id) {
+    return null;
+  }
+
+  return {
+    id,
+    name: String(record.name || record.companyName || id).trim(),
+    companyName: typeof record.companyName === 'string' ? record.companyName : null,
+    shippingStatus: typeof record.shippingStatus === 'string' ? record.shippingStatus : null,
+    isActive: typeof record.isActive === 'boolean' ? record.isActive : true,
+  };
+}
+
+function isSelectableMerchant(merchant: Merchant): boolean {
+  return merchant.isActive !== false && String(merchant.shippingStatus || 'ACTIVE').toUpperCase() === 'ACTIVE';
 }
 
 function hasAnyHeader(row: Record<string, unknown>, keys: string[]): boolean {
@@ -496,7 +518,8 @@ export default function AdminOrdersPage() {
   const { t } = useTranslation();
   const [orders, setOrders] = useState<LogisticsOrder[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [merchants] = useState<Merchant[]>(() => readJson(MERCHANTS_STORAGE_KEY, MOCK_MERCHANTS));
+  const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [merchantsLoading, setMerchantsLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [importMessage, setImportMessage] = useState<string>("");
   const [importErrors, setImportErrors] = useState<BulkImportError[]>([]);
@@ -514,11 +537,46 @@ export default function AdminOrdersPage() {
     customer: "",
     customerPhone: "",
     address: "",
-    merchantId: MOCK_MERCHANTS[0].id,
+    merchantId: "",
     amount: "",
     status: "CREATED" as ShipmentStatus,
     driverId: "",
   });
+
+  const fetchMerchants = useCallback(async () => {
+    try {
+      setMerchantsLoading(true);
+      const response = await fetch('/api/merchants', { cache: 'no-store', credentials: 'same-origin' });
+      const payload = await response.json();
+
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || 'Failed to load merchants.');
+      }
+
+      const nextMerchants = Array.isArray(payload?.data)
+        ? payload.data
+            .map((record: Record<string, unknown>) => mapApiMerchantToOption(record))
+            .filter((merchant: Merchant | null): merchant is Merchant => Boolean(merchant))
+        : [];
+
+      setMerchants(nextMerchants);
+      setForm((prev) => {
+        const nextMerchantId = nextMerchants.some((merchant) => merchant.id === prev.merchantId)
+          ? prev.merchantId
+          : (nextMerchants[0]?.id || '');
+
+        return {
+          ...prev,
+          merchantId: nextMerchantId,
+        };
+      });
+    } catch (error) {
+      console.warn('[Orders] Merchant hydration failed:', error);
+      setActionMessage((prev) => prev || 'Failed to load merchants.');
+    } finally {
+      setMerchantsLoading(false);
+    }
+  }, []);
 
   const fetchDrivers = useCallback(async () => {
     try {
@@ -573,8 +631,8 @@ export default function AdminOrdersPage() {
   }, []);
 
   const refreshData = useCallback(async () => {
-    await Promise.all([fetchDrivers(), fetchOrders()]);
-  }, [fetchDrivers, fetchOrders]);
+    await Promise.all([fetchDrivers(), fetchOrders(), fetchMerchants()]);
+  }, [fetchDrivers, fetchOrders, fetchMerchants]);
 
   const { debounced: debouncedRefreshData, cancel: cancelDebouncedRefresh } = useDebouncedCallback(() => {
     void refreshData();
@@ -934,7 +992,7 @@ export default function AdminOrdersPage() {
             manualOverrideAt: null,
             driver: {
               id: String(assignedDriver.id),
-              name: String(assignedDriver.name || "Assigned Driver"),
+              name: String(assignedDriver.name || "Unassigned"),
             },
           };
         });
@@ -961,12 +1019,16 @@ export default function AdminOrdersPage() {
 
   const createOrder = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const amount = Number(form.amount);
+    const normalizedCustomer = form.customer.trim();
+    const normalizedAddress = form.address.trim();
+    const normalizedPhone = normalizeFormPhone(form.customerPhone);
+    const normalizedPhoneDigits = normalizedPhone.replace(/\D/g, '');
+    const amount = parseLocalizedAmount(form.amount);
     if (
-      !form.customer.trim() ||
-      !form.customerPhone.trim() ||
-      form.customerPhone.replace(/\D/g, "").length < 8 ||
-      !form.address.trim() ||
+      !normalizedCustomer ||
+      !normalizedPhoneDigits ||
+      normalizedPhoneDigits.length < 8 ||
+      !normalizedAddress ||
       Number.isNaN(amount) ||
       amount <= 0
     ) {
@@ -974,10 +1036,14 @@ export default function AdminOrdersPage() {
       return;
     }
 
-    const merchant = merchants.find((item) => item.id === form.merchantId) || merchants[0];
+    const merchant = merchants.find((item) => item.id === form.merchantId) || null;
+    if (!merchant) {
+      setActionMessage('Please select a valid merchant.');
+      return;
+    }
+
     const selectedDriver = drivers.find((driver) => driver.id === form.driverId);
-    const formStatus = normalizeShipmentStatus(form.status);
-    const status = form.driverId && formStatus === "CREATED" ? "PICKUP_REQUESTED" : formStatus;
+    const status = selectedDriver ? 'PICKUP_REQUESTED' : 'CREATED';
 
     try {
       const response = await fetch("/api/orders", {
@@ -986,12 +1052,12 @@ export default function AdminOrdersPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          customerName: form.customer.trim(),
-          customerPhone: form.customerPhone.trim(),
-          deliveryAddress: form.address.trim(),
+          customerName: normalizedCustomer,
+          customerPhone: normalizedPhone,
+          deliveryAddress: normalizedAddress,
           codAmount: amount,
           status,
-          merchantId: merchant?.id,
+          merchantId: merchant.id,
           driverId: selectedDriver?.id || undefined,
           notes: "",
           productName: "General Item",
@@ -1022,7 +1088,7 @@ export default function AdminOrdersPage() {
       customer: "",
       customerPhone: "",
       address: "",
-      merchantId: merchants[0]?.id || "",
+      merchantId: merchant.id,
       amount: "",
       status: "CREATED",
       driverId: "",
@@ -1447,7 +1513,7 @@ export default function AdminOrdersPage() {
       case "FAILED":
         return "bg-red-500/20 text-red-300";
       case "RETURNED":
-        return "bg-amber-500/20 text-amber-300";
+        return "bg-indigo-500/20 text-indigo-300";
       default:
         return "ds-status-created";
     }
@@ -1462,7 +1528,7 @@ export default function AdminOrdersPage() {
       case "OUT_FOR_DELIVERY": return "bg-indigo-500";
       case "DELIVERED":     return "bg-emerald-500";
       case "FAILED":        return "bg-rose-500";
-      case "RETURNED":      return "bg-orange-500";
+      case "RETURNED":      return "bg-indigo-500";
       default:              return "bg-slate-400";
     }
   };
@@ -1686,27 +1752,27 @@ export default function AdminOrdersPage() {
           <select
             value={form.merchantId}
             onChange={(e) => setForm((prev) => ({ ...prev, merchantId: e.target.value }))}
+            disabled={merchantsLoading || merchants.length === 0}
             className="rounded-lg border px-3 py-2 text-sm bg-transparent"
             style={{borderColor:'var(--border)',color:'var(--text)',background:'var(--card)'}}
           >
+            {merchants.length === 0 && <option value="">No active merchants</option>}
             {merchants.map((merchant) => (
               <option key={merchant.id} value={merchant.id}>
-                {merchant.name}
+                {merchant.companyName || merchant.name}
               </option>
             ))}
           </select>
 
           <select
-            value={form.status}
-            onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value as ShipmentStatus }))}
+            value={form.driverId ? "PICKUP_REQUESTED" : "CREATED"}
+            disabled
             className="rounded-lg border px-3 py-2 text-sm bg-transparent"
             style={{borderColor:'var(--border)',color:'var(--text)',background:'var(--card)'}}
           >
-            {STATUS_FLOW.map((status) => (
-              <option key={status} value={status}>
-                {getShipmentStatusLabel(status)}
-              </option>
-            ))}
+            <option value={form.driverId ? "PICKUP_REQUESTED" : "CREATED"}>
+              {getShipmentStatusLabel(form.driverId ? "PICKUP_REQUESTED" : "CREATED")}
+            </option>
           </select>
 
           <select
@@ -1780,7 +1846,7 @@ export default function AdminOrdersPage() {
                     ? `ETA: ${insight.etaMinutes} min\nLoad: ${insight.load} orders\nCluster: ${insight.cluster}`
                     : undefined;
                   return (
-                <tr className={`ds-fade ${newlyImportedIds.has(order.trackingId) ? "ring-2 ring-inset ring-[#EFFF3A] bg-[#1e2612]" : ""}`}>
+                <tr className={`ds-fade ${newlyImportedIds.has(order.trackingId) ? "ring-2 ring-inset ring-[#3B82F6] bg-[#111C34]" : ""}`}>
                   <td className="px-4 py-3 font-mono text-xs">
                     {order.trackingId}
                     {newlyImportedIds.has(order.trackingId) && (
@@ -1802,7 +1868,7 @@ export default function AdminOrdersPage() {
                       <Truck size={14} className="text-[#9CA3AF]" />
                       <span className="text-xs text-[#c7d0dc]">{order.driver?.name || "Unassigned"}</span>
                       {order.manualOverride && (
-                        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                        <span className="inline-flex rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-800">
                           Manual Override
                         </span>
                       )}
@@ -1813,31 +1879,29 @@ export default function AdminOrdersPage() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       {(() => {
-                          const currentNormalized = normalizeShipmentStatus(order.status);
-                          const nextOptions = STATUS_FLOW.filter(
-                            (s) => isValidTransition(currentNormalized, s)
-                          );
-                          const isTerminal = nextOptions.length === 0;
-                          return (
-                            <select
-                              value={currentNormalized}
-                              onChange={(e) => updateOrderStatus(order.id, e.target.value as ShipmentStatus)}
-                              disabled={isTerminal}
-                              className="rounded-md border px-2 py-1 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                              style={{borderColor:'var(--border)',background:'var(--bg)',color:'var(--text)'}}  
-                            >
-                              {/* Current status always visible as the selected placeholder */}
-                              <option value={currentNormalized}>
-                                {getShipmentStatusLabel(currentNormalized)}
+                        const currentNormalized = normalizeShipmentStatus(order.status);
+                        const nextOptions = getAllowedNextStatuses(currentNormalized) as ShipmentStatus[];
+                        const isTerminal = nextOptions.length === 0;
+
+                        return (
+                          <select
+                            value={currentNormalized}
+                            onChange={(e) => updateOrderStatus(order.id, e.target.value as ShipmentStatus)}
+                            disabled={isTerminal}
+                            className="rounded-md border px-2 py-1 text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                            style={{borderColor:'var(--border)',background:'var(--bg)',color:'var(--text)'}}
+                          >
+                            <option value={currentNormalized}>
+                              {getShipmentStatusLabel(currentNormalized)}
+                            </option>
+                            {nextOptions.map((status) => (
+                              <option key={status} value={status}>
+                                {getShipmentStatusLabel(status)}
                               </option>
-                              {nextOptions.map((status) => (
-                                <option key={status} value={status}>
-                                  {getShipmentStatusLabel(status)}
-                                </option>
-                              ))}
-                            </select>
-                          );
-                        })()}
+                            ))}
+                          </select>
+                        );
+                      })()}
 
                       <select
                         value={order.driver?.id || ""}
@@ -1845,10 +1909,11 @@ export default function AdminOrdersPage() {
                           const driverId = e.target.value;
 
                           try {
+
                             const response = await fetch("/api/orders/assign", {
                               method: "POST",
                               headers: {
-                                "Content-Type": "application/json",
+                              "Content-Type": "application/json",
                               },
                               body: JSON.stringify({
                                 orderId: order.id,
@@ -1882,7 +1947,7 @@ export default function AdminOrdersPage() {
                                 driver: driverId
                                   ? {
                                       id: driverId,
-                                      name: selectedDriver?.name || current.driver?.name || "Assigned Driver",
+                                      name: selectedDriver?.name || current.driver?.name || "Unassigned",
                                     }
                                   : null,
                               };

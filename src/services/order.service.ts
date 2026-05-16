@@ -78,17 +78,23 @@ async function findOrder(
 const ORDER_EVENT_STATUSES = new Set([
   'CREATED',
   'PICKUP_REQUESTED',
+  'HANDED_TO_DRIVER',
+  'PICKUP_CONFIRMED',
   'PICKED_UP',
   'IN_TRANSIT',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
   'FAILED',
+  'FAILED_DELIVERY',
+  'DELIVERY_REJECTED',
   'RETURNED',
 ] as const);
 
 const TERMINAL_ORDER_STATUSES = new Set([
   'DELIVERED',
   'FAILED',
+  'FAILED_DELIVERY',
+  'DELIVERY_REJECTED',
   'RETURNED',
   'RETURNED_TO_MERCHANT',
 ] as const);
@@ -517,7 +523,6 @@ export class OrderService {
     const currentWarehouseStatus = normalizeWarehouseStatus(order.warehouseStatus || 'PENDING_RECEIPT');
     if (
       action !== 'ASSIGN' &&
-      action !== 'RETURN_TO_WAREHOUSE' &&
       !canTransitionWarehouseStatus(currentWarehouseStatus, nextWarehouseStatus) &&
       currentWarehouseStatus !== nextWarehouseStatus
     ) {
@@ -575,6 +580,8 @@ export class OrderService {
     warehouseId?: string | null;
     branchId?: string | null;
     status?: string | null;
+    deliveryStatusIn?: string[] | null;
+    deliveryStatusNotIn?: string[] | null;
     search?: string | null;
     cursor?: string | null;
     page?: number;
@@ -603,6 +610,24 @@ export class OrderService {
     const page = Math.max(1, params.page ?? 1);
     const pageSize = Math.min(50, params.pageSize ?? 20);
     const search = String(params.search ?? '').trim();
+    const deliveryStatusIn = Array.from(
+      new Set(
+        (params.deliveryStatusIn ?? []).flatMap((value) => {
+          const raw = String(value || '').trim();
+          if (!raw) return [];
+          return [raw, normalizeShipmentStatus(raw)];
+        })
+      )
+    );
+    const deliveryStatusNotIn = Array.from(
+      new Set(
+        (params.deliveryStatusNotIn ?? []).flatMap((value) => {
+          const raw = String(value || '').trim();
+          if (!raw) return [];
+          return [raw, normalizeShipmentStatus(raw)];
+        })
+      )
+    );
     const baseWhere: Prisma.OrderWhereInput = {
       ...tenantScopeWhere(scope),
       ...(params.branchId && params.branchId !== 'global' ? { branchId: params.branchId } : {}),
@@ -612,6 +637,22 @@ export class OrderService {
     const listWhere: Prisma.OrderWhereInput = {
       ...baseWhere,
       ...(params.status ? { warehouseStatus: normalizeWarehouseStatus(params.status) } : {}),
+      ...(deliveryStatusIn.length
+        ? {
+            status: {
+              in: deliveryStatusIn,
+            },
+          }
+        : {}),
+      ...(deliveryStatusNotIn.length
+        ? {
+            NOT: {
+              status: {
+                in: deliveryStatusNotIn,
+              },
+            },
+          }
+        : {}),
       ...(search
         ? {
             OR: [
@@ -626,7 +667,7 @@ export class OrderService {
     const [total, counterRows, orders] = await Promise.all([
       prisma.order.count({ where: listWhere }),
       prisma.order.findMany({
-        where: baseWhere,
+        where: listWhere,
         select: { warehouseStatus: true },
       }),
       prisma.order.findMany({
@@ -802,19 +843,15 @@ export class OrderService {
     const order = await findOrder(id, scope.organizationId, scope.tenantId);
     if (!order) return [];
 
+    let legacyEvents: Array<{ status: string; note?: string | null; createdAt: Date }> = [];
     try {
       const events = await (prisma as any).orderEvent.findMany({
         where: { orderId: order.id },
         orderBy: { createdAt: 'asc' },
         select: { status: true, note: true, createdAt: true },
       });
-
-      if (Array.isArray(events) && events.length > 0) {
-        return events.map((event: { status: string; note?: string | null; createdAt: Date }) => ({
-          status: String(event.status),
-          time: event.createdAt,
-          note: event.note || null,
-        }));
+      if (Array.isArray(events)) {
+        legacyEvents = events;
       }
     } catch {
       // Fallback for environments that do not have OrderEvent migrated yet.
@@ -826,11 +863,33 @@ export class OrderService {
       select: { status: true, note: true, createdAt: true, timestamp: true },
     });
 
-    return timeline.map((item) => ({
+    const normalizedTimeline = timeline.map((item) => ({
       status: item.status,
       time: item.timestamp || item.createdAt,
       note: item.note || null,
     }));
+
+    if (!legacyEvents.length) {
+      return normalizedTimeline;
+    }
+
+    const merged = new Map<string, { status: string; time: Date; note: string | null }>();
+
+    for (const item of normalizedTimeline) {
+      const timeValue = new Date(item.time);
+      const key = `${String(item.status).toUpperCase()}|${timeValue.toISOString()}|${String(item.note || '')}`;
+      merged.set(key, { status: String(item.status), time: timeValue, note: item.note || null });
+    }
+
+    for (const event of legacyEvents) {
+      const eventTime = new Date(event.createdAt);
+      const key = `${String(event.status).toUpperCase()}|${eventTime.toISOString()}|${String(event.note || '')}`;
+      if (!merged.has(key)) {
+        merged.set(key, { status: String(event.status), time: eventTime, note: event.note || null });
+      }
+    }
+
+    return Array.from(merged.values()).sort((a, b) => a.time.getTime() - b.time.getTime());
   }
 
   static async assignDriver(input: {
@@ -961,14 +1020,27 @@ export class OrderService {
 
     try {
       return await prisma.$transaction(async (tx) => {
-        const previousStatus = normalizeShipmentStatus(order.status);
+        const currentOrder = await tx.order.findUnique({
+          where: { id: order.id },
+          select: { id: true, status: true, driverId: true },
+        });
+
+        if (!currentOrder) {
+          throw new OrderServiceError(404, 'Order not found');
+        }
+
+        const previousStatus = normalizeShipmentStatus(currentOrder.status);
+        if (TERMINAL_ORDER_STATUSES.has(previousStatus as (typeof TERMINAL_ORDER_STATUSES extends Set<infer T> ? T : never))) {
+          throw new OrderServiceError(422, 'Cannot assign driver to a terminal order state');
+        }
+
         const nextStatus = isValidTransition(previousStatus, 'PICKUP_REQUESTED')
           ? 'PICKUP_REQUESTED'
           : previousStatus;
 
         const isOrderActive = !TERMINAL_ORDER_STATUSES.has(previousStatus as (typeof TERMINAL_ORDER_STATUSES extends Set<infer T> ? T : never));
         const existingTargetLoad = await countActiveOrdersForDriver(tx, normalizedDriverId);
-        const projectedTargetLoad = existingTargetLoad + (order.driverId === normalizedDriverId || !isOrderActive ? 0 : 1);
+        const projectedTargetLoad = existingTargetLoad + (currentOrder.driverId === normalizedDriverId || !isOrderActive ? 0 : 1);
         const capacityWarning =
           projectedTargetLoad > MAX_ACTIVE_ORDERS_PER_DRIVER
             ? `Driver will exceed the recommended limit of ${MAX_ACTIVE_ORDERS_PER_DRIVER} active orders.`
@@ -985,8 +1057,8 @@ export class OrderService {
 
         await syncDriverLoadStatus(tx, normalizedDriverId);
 
-        if (order.driverId && order.driverId !== normalizedDriverId) {
-          await syncDriverLoadStatus(tx, order.driverId);
+        if (currentOrder.driverId && currentOrder.driverId !== normalizedDriverId) {
+          await syncDriverLoadStatus(tx, currentOrder.driverId);
         }
 
         await tx.integrationEvent.create({
@@ -994,7 +1066,7 @@ export class OrderService {
             eventType: "ORDER_ASSIGNED",
             payload: JSON.stringify({
               orderId: order.id,
-              previousDriverId: order.driverId,
+              previousDriverId: currentOrder.driverId,
               driverId: normalizedDriverId,
               source,
               manualOverride: source === 'MANUAL',
@@ -1020,7 +1092,7 @@ export class OrderService {
           updatedBy: getAssignmentActor(source),
           note: buildAssignmentNote({
             source,
-            previousDriverId: order.driverId,
+            previousDriverId: currentOrder.driverId,
             nextDriverId: normalizedDriverId,
             capacityWarning,
           }),
@@ -1031,7 +1103,7 @@ export class OrderService {
           order: updated,
           applied: true,
           source,
-          previousDriverId: order.driverId,
+          previousDriverId: currentOrder.driverId,
           nextDriverId: normalizedDriverId,
           manualOverrideActive: manualOverrideActive || source === 'MANUAL',
           capacityWarning,
@@ -1217,6 +1289,7 @@ export class OrderService {
         orderCode: data.orderCode || crypto.randomUUID(),
         customerName: String(data.customerName || '').trim(),
         customerPhone,
+        codAmount,
         phone2: data.phone2 || null,
         deliveryAddress: data.deliveryAddress,
         pickupAddress: null,

@@ -4,29 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { Truck, Loader2 } from 'lucide-react';
 
 export default function DemoRedirector() {
-  const [status, setStatus] = useState('Initializing Sandbox Environment...');
+  const [status, setStatus] = useState('Redirecting to sign in...');
 
   useEffect(() => {
-     const startDemo = async () => {
-         try {
-            setStatus('Provisioning Database Isolated Tenant...');
-            const res = await fetch('/api/auth/demo', { method: 'POST' });
-            const data = await res.json();
-            
-            if (data.success) {
-               setStatus('Authenticating Secure Sandbox...');
-               setTimeout(() => {
-                  window.location.href = data.redirect;
-               }, 1000);
-            } else {
-               setStatus('Demo generation failed. Try again later.');
-            }
-         } catch(err) {
-            setStatus('Network error establishing demo sandbox.');
-         }
-     };
-
-     startDemo();
+     window.location.href = '/login';
    }, []);
 
   return (

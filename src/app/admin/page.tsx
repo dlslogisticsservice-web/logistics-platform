@@ -356,7 +356,7 @@ export default function DashboardPage() {
     });
 
     const statusDistribution = [
-      { key: "dashboard.pending", value: pending, color: "bg-amber-500" },
+      { key: "dashboard.pending", value: pending, color: "bg-indigo-500" },
       { key: "dashboard.inTransit", value: inTransit, color: "bg-indigo-500" },
       { key: "dashboard.delivered", value: delivered, color: "bg-emerald-500" },
     ];
@@ -563,9 +563,9 @@ export default function DashboardPage() {
         <div className={`rounded-2xl border p-5 shadow-sm border-[var(--border)] bg-[var(--card)]`}>
           <h2 className={`mb-4 font-semibold ${"text-[var(--text)]"}`}>{t("dashboard.orderStatusSummary")}</h2>
           <div className="space-y-3">
-            <div className={`flex items-center justify-between rounded-lg px-3 py-2 ${"bg-amber-500/10"}`}>
-              <span className="text-sm font-medium text-amber-600">{t("dashboard.pending")}</span>
-              <span className="font-bold text-amber-700">{analytics.pending}</span>
+            <div className={`flex items-center justify-between rounded-lg px-3 py-2 ${"bg-indigo-500/10"}`}>
+              <span className="text-sm font-medium text-indigo-600">{t("dashboard.pending")}</span>
+              <span className="font-bold text-indigo-700">{analytics.pending}</span>
             </div>
             <div className={`flex items-center justify-between rounded-lg px-3 py-2 ${"bg-[var(--primary)]/10"}`}>
               <span className="text-sm font-medium text-indigo-600">{t("dashboard.inTransit")}</span>
@@ -614,7 +614,7 @@ export default function DashboardPage() {
                           ? "bg-emerald-100 text-emerald-700"
                           : order.status === "OUT_FOR_DELIVERY"
                           ? "bg-indigo-100 text-indigo-700"
-                          : "bg-amber-100 text-amber-700"
+                          : "bg-indigo-100 text-indigo-700"
                       }`}
                     >
                       {t(getStatusTranslationKey(order.status))}

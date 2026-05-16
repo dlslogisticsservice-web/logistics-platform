@@ -161,7 +161,7 @@ export default function NotificationsBell({
         aria-label="Notifications"
         onClick={() => setOpen((prev) => !prev)}
         className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border transition focus:outline-none focus:ring-2"
-        style={{ background: "var(--card)", borderColor: "var(--border)", color: "var(--text)" }}
+        style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))', borderColor: 'var(--border)', color: 'var(--text)', boxShadow: 'var(--shadow-sm)' }}
       >
         <Bell size={18} />
         {unreadCount > 0 ? (
@@ -172,14 +172,14 @@ export default function NotificationsBell({
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl shadow-xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
-          <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--border)" }}>
-            <h3 className="text-sm font-semibold" style={{ color: "var(--text)" }}>Notifications</h3>
+        <div className="absolute right-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl shadow-xl" style={{ background: 'linear-gradient(180deg, rgba(22,22,27,0.98), rgba(17,17,20,0.96))', border: '1px solid var(--border)', boxShadow: 'var(--shadow-lg)' }}>
+          <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Notifications</h3>
             <button
               type="button"
               onClick={markAllAsRead}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition"
-              style={{ color: "var(--muted)" }}
+              style={{ color: 'var(--muted)' }}
             >
               <CheckCheck size={14} />
               Mark all read
@@ -188,15 +188,15 @@ export default function NotificationsBell({
 
           <div className="max-h-96 overflow-y-auto">
             {loading ? (
-              <div className="px-4 py-6 text-sm" style={{ color: "var(--muted)" }}>Loading...</div>
+              <div className="px-4 py-6 text-sm" style={{ color: 'var(--muted)' }}>Loading...</div>
             ) : null}
 
             {!loading && error ? (
-              <div className="px-4 py-6 text-sm" style={{ color: "var(--danger)" }}>{error}</div>
+              <div className="px-4 py-6 text-sm" style={{ color: 'var(--danger)' }}>{error}</div>
             ) : null}
 
             {!loading && !error && visibleItems.length === 0 ? (
-              <div className="px-4 py-6 text-sm" style={{ color: "var(--muted)" }}>No notifications yet.</div>
+              <div className="px-4 py-6 text-sm" style={{ color: 'var(--muted)' }}>No notifications yet.</div>
             ) : null}
 
             {!loading && !error
@@ -207,16 +207,16 @@ export default function NotificationsBell({
                     onClick={() => markAsRead(item.id)}
                     className="block w-full px-4 py-3 text-left transition last:border-b-0"
                     style={{
-                      borderBottom: "1px solid var(--border)",
-                      background: item.isRead ? "var(--card)" : "rgba(59,130,246,0.08)",
+                      borderBottom: '1px solid var(--border)',
+                      background: item.isRead ? 'transparent' : 'rgba(255,106,61,0.08)',
                     }}
                   >
-                    <p className="text-sm" style={{ color: "var(--text)" }}>{item.message}</p>
+                    <p className="text-sm" style={{ color: 'var(--text)' }}>{item.message}</p>
                     <div className="mt-1 flex items-center justify-between">
-                      <span className="text-[11px] uppercase tracking-wide" style={{ color: "var(--muted)" }}>
+                      <span className="text-[11px] uppercase tracking-wide" style={{ color: 'var(--muted)' }}>
                         {item.type}
                       </span>
-                      <span className="text-[11px]" style={{ color: "var(--muted)" }}>
+                      <span className="text-[11px]" style={{ color: 'var(--muted)' }}>
                         {formatTime(item.createdAt)}
                       </span>
                     </div>

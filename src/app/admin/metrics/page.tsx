@@ -76,7 +76,7 @@ export default function AnalyticsDashboard() {
             <KPICard title="System Reliability" value={`${data?.reliability?.successRate}%`} subtitle="Success Rate" icon={<Activity className="w-6 h-6 text-blue-600" />} color="blue" />
             <KPICard title="Active Fleet" value={data?.fleet?.activeRoutes} subtitle="In-Progress" icon={<Truck className="w-6 h-6 text-indigo-600" />} color="indigo" />
             <KPICard title="MTTR" value={`${incidentStats?.avgMttrMins}m`} subtitle="Mean Time To Resolve" icon={<Clock className="w-6 h-6 text-emerald-600" />} color="emerald" />
-            <KPICard title="Active Incidents" value={incidentStats?.activeCount} subtitle="Investigating" icon={<AlertTriangle className="w-6 h-6 text-red-600" />} color="amber" />
+            <KPICard title="Active Incidents" value={incidentStats?.activeCount} subtitle="Investigating" icon={<AlertTriangle className="w-6 h-6 text-red-600" />} color="indigo" />
           </div>
         ) : (
           <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
@@ -186,7 +186,7 @@ function RCADisplay({ label, content }: any) {
 }
 
 function KPICard({ title, value, subtitle, icon, color }: any) {
-  const colors: any = { blue: 'bg-blue-50 text-blue-600', indigo: 'bg-indigo-50 text-indigo-600', amber: 'bg-amber-50 text-amber-600', emerald: 'bg-emerald-50 text-emerald-600' };
+  const colors: any = { blue: 'bg-blue-50 text-blue-600', indigo: 'bg-indigo-50 text-indigo-600', emerald: 'bg-emerald-50 text-emerald-600' };
   return (
     <div className="bg-white p-8 rounded-3xl shadow-sm border border-[var(--border)]">
       <div className={`w-12 h-12 ${colors[color]} rounded-2xl flex items-center justify-center mb-6`}>{icon}</div>

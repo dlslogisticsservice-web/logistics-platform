@@ -9,15 +9,11 @@
  * ctx.tenantId – string | null  (always scoped to the authenticated user)
  * ctx.organizationId – string | null
  *
- * Development fallback:
- *   When NODE_ENV !== 'production' and no session cookie exists, the request
- *   is allowed through with a dev-only tenant context derived from env vars
- *   (DEV_FALLBACK_TENANT_ID / DEV_FALLBACK_ORG_ID).  A console.warn is
- *   emitted so the gap is visible in logs.  Production always enforces auth.
+ * Development fallback remains available only when NODE_ENV !== 'production'.
  */
 
 import { NextResponse } from 'next/server';
-import { getServerSession, authOptions, type AppSession } from '@/lib/auth';
+import { getServerSession, authOptions, type AppSession, type AppRole, normalizeAppRole } from '@/lib/auth';
 import { getTenantContext } from '@/lib/tenant/context';
 
 export type AuthContext = {
@@ -27,19 +23,28 @@ export type AuthContext = {
 };
 
 type HandlerFn = (req: Request, ctx: AuthContext) => Promise<NextResponse | Response>;
+type RouteHandlerFn = (req: Request, routeCtx: unknown, authCtx: AuthContext) => Promise<NextResponse | Response>;
+type CompatibleHandlerFn = HandlerFn | RouteHandlerFn;
 
 type WithAuthOptions = {
   /** If set, only users whose role matches are allowed through. */
-  requireRole?: string;
+  requireRole?: AppRole | AppRole[];
   /**
    * When true, the handler is allowed even when the resolved tenantId/organizationId
-   * is null.  Use only for endpoints that explicitly handle cross-tenant data
-   * (e.g. super-admin endpoints that already verify SUPER_ADMIN role above).
+   * is null. Use only for endpoints that explicitly handle cross-tenant data.
    */
   allowNullTenant?: boolean;
-}
+};
 
 const IS_DEV = process.env.NODE_ENV !== 'production';
+const ALLOW_DEV_AUTH_FALLBACK = process.env.ALLOW_DEV_AUTH_FALLBACK === 'true';
+
+function normalizeRequiredRoles(required?: AppRole | AppRole[]): AppRole[] {
+  if (!required) return [];
+  return (Array.isArray(required) ? required : [required])
+    .map((role) => normalizeAppRole(role))
+    .filter((role): role is AppRole => Boolean(role));
+}
 
 /** Builds a minimal dev-fallback AuthContext from env vars. */
 function buildDevFallbackCtx(): AuthContext {
@@ -56,7 +61,7 @@ function buildDevFallbackCtx(): AuthContext {
     session: {
       user: {
         id: 'dev-user',
-        role: 'MERCHANT_ADMIN',
+        role: 'SUPER_ADMIN',
         email: null,
         name: 'Dev User',
         tenantId,
@@ -68,42 +73,45 @@ function buildDevFallbackCtx(): AuthContext {
   };
 }
 
-export function withAuth(handler: HandlerFn, options: WithAuthOptions = {}): HandlerFn {
-  return async (req, _outerCtx) => {
-    // ── 1. Verify session ──────────────────────────────────────────────────
-    const session = await getServerSession(authOptions);
+function invokeHandler(
+  handler: CompatibleHandlerFn,
+  req: Request,
+  routeCtx: unknown,
+  authCtx: AuthContext
+): Promise<NextResponse | Response> {
+  // Backward-compatible call semantics:
+  // - (req, authCtx)
+  // - (req, routeCtx, authCtx)
+  if (handler.length >= 3) {
+    return (handler as RouteHandlerFn)(req, routeCtx, authCtx);
+  }
+  const mergedCtx = {
+    ...(typeof routeCtx === 'object' && routeCtx !== null ? routeCtx as Record<string, unknown> : {}),
+    ...authCtx,
+  } as unknown as AuthContext;
+  return (handler as HandlerFn)(req, mergedCtx);
+}
+
+export function withAuth(handler: CompatibleHandlerFn, options: WithAuthOptions = {}): (req: Request, routeCtx: unknown) => Promise<NextResponse | Response> {
+  return async (req, outerCtx) => {
+    let session = await getServerSession(authOptions);
 
     if (!session?.user?.id) {
-      // Development-only fallback: let the request through with a synthetic
-      // tenant context so the UI stays functional while auth is being wired up.
-      // Production always rejects unauthenticated requests.
-      if (IS_DEV) {
-        console.warn(
-          '[withAuth] No auth session found – using dev fallback context. ' +
-          'This bypass is DISABLED in production.'
+      if (!IS_DEV || !ALLOW_DEV_AUTH_FALLBACK) {
+        return NextResponse.json(
+          { success: false, message: 'Authentication required' },
+          { status: 401 }
         );
-
-        // Role-gated endpoints (e.g. super-admin) are never bypassed even in dev.
-        if (options.requireRole) {
-          return NextResponse.json(
-            { success: false, message: 'Authentication required' },
-            { status: 401 }
-          );
-        }
-
-        return handler(req, buildDevFallbackCtx());
       }
 
-      return NextResponse.json(
-        { success: false, message: 'Authentication required' },
-        { status: 401 }
-      );
+      console.warn('[withAuth] No auth session found – using dev fallback context. This bypass is DISABLED in production.');
+      session = buildDevFallbackCtx().session;
     }
 
-    // ── 2. Role check (optional) ───────────────────────────────────────────
-    if (options.requireRole) {
-      const role = session.user.role ?? '';
-      if (role !== options.requireRole) {
+    const allowedRoles = normalizeRequiredRoles(options.requireRole);
+    if (allowedRoles.length) {
+      const role = normalizeAppRole(session.user.role);
+      if (!role || (!allowedRoles.includes(role) && role !== 'SUPER_ADMIN')) {
         return NextResponse.json(
           { success: false, message: 'Insufficient permissions' },
           { status: 403 }
@@ -111,27 +119,23 @@ export function withAuth(handler: HandlerFn, options: WithAuthOptions = {}): Han
       }
     }
 
-    // ── 3. Resolve tenant from session (never trust client headers alone) ──
-    //    getTenantContext reads session first, so the cookie is the source of
-    //    truth; x-tenant-id/x-organization-id headers are only used when the
-    //    session does not carry its own ids (dev fallback path).
     const tenantCtx = await getTenantContext(req);
 
     if (!options.allowNullTenant && !tenantCtx.tenantId && !tenantCtx.organizationId) {
-      if (IS_DEV) {
-        console.warn('[withAuth] Tenant context missing – using dev fallback tenant.');
-        const fallback = buildDevFallbackCtx();
-        return handler(req, {
-          session: session as AuthContext['session'],
-          tenantId: fallback.tenantId,
-          organizationId: fallback.organizationId,
-        });
+      if (!IS_DEV || !ALLOW_DEV_AUTH_FALLBACK) {
+        return NextResponse.json(
+          { success: false, message: 'Tenant context not found' },
+          { status: 403 }
+        );
       }
 
-      return NextResponse.json(
-        { success: false, message: 'Tenant context not found' },
-        { status: 403 }
-      );
+      console.warn('[withAuth] Tenant context missing – using dev fallback tenant.');
+      const fallback = buildDevFallbackCtx();
+      return invokeHandler(handler, req, outerCtx, {
+        session: session as AuthContext['session'],
+        tenantId: fallback.tenantId,
+        organizationId: fallback.organizationId,
+      });
     }
 
     const ctx: AuthContext = {
@@ -140,6 +144,6 @@ export function withAuth(handler: HandlerFn, options: WithAuthOptions = {}): Han
       organizationId: tenantCtx.organizationId,
     };
 
-    return handler(req, ctx);
+    return invokeHandler(handler, req, outerCtx, ctx);
   };
 }

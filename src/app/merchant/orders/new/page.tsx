@@ -113,12 +113,12 @@ export default function MerchantNewOrderPage() {
 
       <div style={card}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <DollarSign size={16} color="#f59e0b" />
+          <DollarSign size={16} color="#3b82f6" />
           <p style={{ margin: 0, fontWeight: 800, color: "var(--text)", fontSize: 14 }}>مبلغ التحصيل (COD)</p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <input value={form.codAmount} onChange={e => set("codAmount", e.target.value)} type="number" min="0" placeholder="0" style={{ ...inp, fontSize: 22, fontWeight: 900, textAlign: "center", width: 160 }} />
-          <span style={{ color: "#f59e0b", fontWeight: 800, fontSize: 18 }}>EGP</span>
+          <span style={{ color: "#3b82f6", fontWeight: 800, fontSize: 18 }}>EGP</span>
         </div>
       </div>
 

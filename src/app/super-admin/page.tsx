@@ -210,7 +210,7 @@ export default function SuperAdminDashboard() {
                               </div>
                            </td>
                            <td className="px-6 py-4">
-                              <span className={`px-2.5 py-1 rounded-md text-xs font-black tracking-widest uppercase border ${org.subscriptionPlan === 'ENTERPRISE' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>
+                              <span className={`px-2.5 py-1 rounded-md text-xs font-black tracking-widest uppercase border ${org.subscriptionPlan === 'ENTERPRISE' ? 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/50' : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'}`}>
                                  {org.subscriptionPlan}
                               </span>
                            </td>
@@ -288,7 +288,7 @@ export default function SuperAdminDashboard() {
                           <option value="FREE">FREE</option>
                           <option className="text-blue-600" value="BASIC">BASIC</option>
                           <option className="text-indigo-600" value="PRO">PRO</option>
-                          <option className="text-amber-600" value="ENTERPRISE">ENTERPRISE</option>
+                          <option className="text-blue-600" value="ENTERPRISE">ENTERPRISE</option>
                        </select>
                      </div>
                      <div>

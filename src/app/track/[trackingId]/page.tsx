@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { connectSocket } from '@/lib/socket/client';
 import "leaflet/dist/leaflet.css";
+
+type ViewState = 'loading' | 'ready' | 'not-found' | 'error';
 
 // Dynamic import for Leaflet to avoid SSR issues
 const MapContainer = dynamic(() => import('react-leaflet').then(mod => mod.MapContainer), { ssr: false });
@@ -19,40 +21,233 @@ interface TrackingData {
   totalPendingStops: number | null;
 }
 
-export default function CustomerTrackingPage({ params }: { params: { trackingId: string } }) {
-  const [data, setData] = useState<TrackingData | null>(null);
-  const [driverPos, setDriverPos] = useState<[number, number] | null>(null);
-  const [timeLeft, setTimeLeft] = useState<number>(0);
+type LatLng = [number, number];
 
-  const fetchData = async () => {
-    const res = await fetch(`/api/track/${params.trackingId}`);
-    const json = await res.json();
-    setData(json);
-    if (json.driver?.latitude) {
-      setDriverPos([json.driver.latitude, json.driver.longitude]);
+type RealtimeDriverPayload = {
+  driverId?: string;
+  location?: {
+    lat?: number | string;
+    lng?: number | string;
+  };
+  lat?: number | string;
+  lng?: number | string;
+  timestamp?: string | number;
+  meta?: {
+    protocolVersion?: string;
+    source?: string;
+    transport?: string;
+  };
+};
+
+function normalizeRealtimeTimestamp(value: string | number | undefined): string {
+  const parsed = new Date(value ?? Date.now());
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString();
+  }
+
+  return new Date().toISOString();
+}
+
+function toNumber(value: unknown): number | null {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function toLatLng(latValue: unknown, lngValue: unknown): LatLng | null {
+  const lat = toNumber(latValue);
+  const lng = toNumber(lngValue);
+  if (lat === null || lng === null) {
+    return null;
+  }
+
+  return [lat, lng];
+}
+
+function formatStatusLabel(status: unknown): string {
+  const normalized = String(status || '').trim().toUpperCase();
+  switch (normalized) {
+    case 'CREATED':
+      return 'Created';
+    case 'PICKUP_REQUESTED':
+      return 'Pickup Requested';
+    case 'HANDED_TO_DRIVER':
+      return 'Handed To Driver';
+    case 'PICKUP_CONFIRMED':
+      return 'Pickup Confirmed';
+    case 'PICKED_UP':
+      return 'Picked Up';
+    case 'IN_TRANSIT':
+      return 'In Transit';
+    case 'OUT_FOR_DELIVERY':
+      return 'Out for Delivery';
+    case 'DELIVERED':
+      return 'Delivered';
+    case 'FAILED':
+    case 'FAILED_DELIVERY':
+      return 'Delivery Failed';
+    case 'DELIVERY_REJECTED':
+      return 'Delivery Rejected';
+    case 'RETURNED':
+    case 'RETURNED_TO_WAREHOUSE':
+      return 'Returned';
+    default:
+      return 'In Progress';
+  }
+}
+
+function currentStepMessage(status: unknown): string {
+  const normalized = String(status || '').trim().toUpperCase();
+  switch (normalized) {
+    case 'DELIVERED':
+      return 'Shipment delivered successfully';
+    case 'OUT_FOR_DELIVERY':
+      return 'Driver is heading to your destination';
+    case 'IN_TRANSIT':
+      return 'Shipment is on the way';
+    case 'PICKUP_CONFIRMED':
+    case 'HANDED_TO_DRIVER':
+    case 'PICKED_UP':
+      return 'Driver has your shipment';
+    case 'PICKUP_REQUESTED':
+      return 'Pickup has been requested';
+    case 'FAILED':
+    case 'FAILED_DELIVERY':
+      return 'Delivery attempt failed';
+    case 'DELIVERY_REJECTED':
+      return 'Delivery was rejected';
+    case 'RETURNED':
+    case 'RETURNED_TO_WAREHOUSE':
+      return 'Shipment returned to warehouse';
+    default:
+      return 'Tracking in progress';
+  }
+}
+
+export default function CustomerTrackingPage({ params }: { params: Promise<{ trackingId: string }> | { trackingId: string } | undefined }) {
+  const resolvedParams = params && typeof (params as Promise<{ trackingId: string }>).then === 'function'
+    ? use(params as Promise<{ trackingId: string }>)
+    : (params as { trackingId: string } | undefined);
+  const trackingId = String(resolvedParams?.trackingId || '').trim();
+  const [data, setData] = useState<TrackingData | null>(null);
+  const [driverPos, setDriverPos] = useState<LatLng | null>(null);
+  const [destinationPos, setDestinationPos] = useState<LatLng | null>(null);
+  const [timeLeft, setTimeLeft] = useState<number>(0);
+  const [viewState, setViewState] = useState<ViewState>('loading');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isClearlyInvalidTrackingId = (value: string) => {
+    // Keep a lightweight guard for obviously invalid IDs (e.g. TEST-123)
+    // to avoid pointless polling/fetch loops and noisy 404 fetches.
+    return value.split('-').filter(Boolean).length < 3;
+  };
+
+  const fetchData = async ({ withLoader = false }: { withLoader?: boolean } = {}) => {
+    if (!trackingId) {
+      setViewState('not-found');
+      setErrorMessage(null);
+      return;
     }
-    if (json.eta) {
-      const diff = new Date(json.eta).getTime() - Date.now();
-      setTimeLeft(Math.max(0, Math.floor(diff / 60000)));
+
+    if (isClearlyInvalidTrackingId(trackingId)) {
+      setViewState('not-found');
+      setErrorMessage(null);
+      return;
+    }
+
+    if (withLoader) {
+      setViewState('loading');
+      setErrorMessage(null);
+    }
+
+    try {
+      const res = await fetch(`/api/track/${trackingId}`);
+      const json = await res.json().catch(() => null);
+
+      if (res.status === 404 || !json?.order) {
+        setData(null);
+        setViewState('not-found');
+        setErrorMessage(null);
+        return;
+      }
+
+      if (!res.ok) {
+        setData(null);
+        setViewState('error');
+        setErrorMessage('Unable to load tracking details right now.');
+        return;
+      }
+
+      setData(json);
+      setViewState('ready');
+      setErrorMessage(null);
+
+      const nextDriverPos = toLatLng(json.driver?.latitude, json.driver?.longitude);
+      setDriverPos(nextDriverPos);
+
+      const nextDestinationPos =
+        toLatLng(json.order?.lat, json.order?.lng) ||
+        toLatLng(json.order?.driverLat, json.order?.driverLng);
+      setDestinationPos(nextDestinationPos);
+
+      if (json.eta) {
+        const diff = new Date(json.eta).getTime() - Date.now();
+        setTimeLeft(Math.max(0, Math.floor(diff / 60000)));
+      }
+    } catch {
+      setData(null);
+      setViewState('error');
+      setErrorMessage('Network issue while loading tracking details.');
+      return;
     }
   };
 
   useEffect(() => {
-    fetchData();
-    const poll = setInterval(fetchData, 15000);
+    if (!trackingId) {
+      setViewState('not-found');
+      setErrorMessage(null);
+      return;
+    }
+
+    let active = true;
+    void fetchData({ withLoader: true });
+
+    const timeoutId = window.setTimeout(() => {
+      if (!active) return;
+      setViewState((prev) => {
+        if (prev === 'loading') {
+          setErrorMessage('Tracking request timed out. Please retry.');
+          return 'error';
+        }
+        return prev;
+      });
+    }, 8000);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [trackingId]);
+
+  useEffect(() => {
+    if (!trackingId || viewState !== 'ready') return;
+    const poll = setInterval(() => {
+      void fetchData();
+    }, 15000);
 
     // Connect to Socket.io for live movement
     const socket = connectSocket();
 
-    const onDriverUpdate = (payload: any) => {
+    const onDriverUpdate = (payload: RealtimeDriverPayload) => {
       const driverId = String(payload?.driverId || '');
       const lat = Number(payload?.location?.lat ?? payload?.lat);
       const lng = Number(payload?.location?.lng ?? payload?.lng);
+      const timestamp = normalizeRealtimeTimestamp(payload?.timestamp);
 
       if (data?.driver?.id === driverId && Number.isFinite(lat) && Number.isFinite(lng)) {
         setDriverPos([lat, lng]);
+        void timestamp;
         // Re-fetch data periodically to update ETA
-        fetchData();
+        void fetchData();
       }
     };
 
@@ -64,9 +259,66 @@ export default function CustomerTrackingPage({ params }: { params: { trackingId:
       socket.off('driver:update', onDriverUpdate);
       socket.off('driver:location:update', onDriverUpdate);
     };
-  }, [params.trackingId, data?.driver?.id]);
+  }, [trackingId, data?.driver?.id, viewState]);
 
-  if (!data) return <div className="p-10 text-center animate-pulse">Initializing Secure Tracking...</div>;
+  if (viewState === 'loading') {
+    return <div className="p-10 text-center animate-pulse">Initializing Secure Tracking...</div>;
+  }
+
+  if (viewState === 'not-found') {
+    return (
+      <div className="ds-page-bg min-h-screen p-6 md:p-10">
+        <div className="max-w-md mx-auto rounded-3xl border p-8 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <h1 className="text-2xl font-extrabold mb-2" style={{ color: 'var(--text)' }}>Tracking Not Found</h1>
+          <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>
+            We could not find tracking ID {trackingId || 'N/A'}.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              void fetchData({ withLoader: true });
+            }}
+            className="px-4 py-2 rounded-xl font-semibold"
+            style={{ background: 'var(--text)', color: 'var(--bg)' }}
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (viewState === 'error') {
+    return (
+      <div className="ds-page-bg min-h-screen p-6 md:p-10">
+        <div className="max-w-md mx-auto rounded-3xl border p-8 text-center" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>
+          <h1 className="text-2xl font-extrabold mb-2" style={{ color: 'var(--text)' }}>Unable to Load Tracking</h1>
+          <p className="text-sm mb-6" style={{ color: 'var(--muted)' }}>
+            {errorMessage || 'Please try again.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              void fetchData({ withLoader: true });
+            }}
+            className="px-4 py-2 rounded-xl font-semibold"
+            style={{ background: 'var(--text)', color: 'var(--bg)' }}
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data?.order) {
+    return <div className="p-10 text-center animate-pulse">Initializing Secure Tracking...</div>;
+  }
+
+  const mapCenter: LatLng = driverPos || destinationPos || [30.0444, 31.2357];
+  const mapKey = `${mapCenter[0]}:${mapCenter[1]}`;
+  const normalizedStatus = String(data.order?.status || '').trim().toUpperCase();
+  const isTerminalStatus = new Set(['DELIVERED', 'FAILED', 'FAILED_DELIVERY', 'DELIVERY_REJECTED', 'RETURNED', 'RETURNED_TO_WAREHOUSE']).has(normalizedStatus);
 
   return (
     <div className="ds-page-bg flex flex-col font-sans">
@@ -75,12 +327,12 @@ export default function CustomerTrackingPage({ params }: { params: { trackingId:
         <div className="max-w-md mx-auto">
           <div className="flex justify-between items-start mb-4">
             <div>
-              <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">Out for Delivery</p>
+              <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">{formatStatusLabel(data.order?.status)}</p>
               <h1 className="text-xl font-extrabold text-[var(--text)]">{data.order.trackingId}</h1>
             </div>
             <div className="bg-green-50 px-3 py-1 rounded-full border border-green-100 flex items-center gap-2">
-              <div className="h-2 w-2 bg-green-500 rounded-full animate-pulse"></div>
-              <span className="text-[10px] font-bold text-green-700 uppercase tracking-tighter">Live</span>
+              <div className={`h-2 w-2 rounded-full ${isTerminalStatus ? 'bg-slate-400' : 'bg-green-500 animate-pulse'}`}></div>
+              <span className="text-[10px] font-bold text-green-700 uppercase tracking-tighter">{isTerminalStatus ? 'Final' : 'Live'}</span>
             </div>
           </div>
 
@@ -101,7 +353,8 @@ export default function CustomerTrackingPage({ params }: { params: { trackingId:
       <div className="flex-1 relative min-h-[300px]">
         {typeof window !== 'undefined' && (
           <MapContainer 
-            center={driverPos || [30.0444, 31.2357]} 
+            key={mapKey}
+            center={mapCenter}
             zoom={13} 
             style={{ height: '100%', width: '100%' }}
             zoomControl={false}
@@ -116,12 +369,20 @@ export default function CustomerTrackingPage({ params }: { params: { trackingId:
             )}
 
             {/* Destination Marker */}
-            {data.order.lat && (
-              <Marker position={[data.order.lat, data.order.lng]}>
+            {destinationPos && (
+              <Marker position={destinationPos}>
                 <Popup>Delivery Point</Popup>
               </Marker>
             )}
           </MapContainer>
+        )}
+
+        {!driverPos && !destinationPos && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ background: 'rgba(15, 23, 42, 0.08)' }}>
+            <div className="rounded-xl px-3 py-2 text-xs font-medium" style={{ background: 'var(--card)', color: 'var(--muted)', border: '1px solid var(--border)' }}>
+              Waiting for map coordinates...
+            </div>
+          </div>
         )}
       </div>
 
@@ -155,7 +416,7 @@ export default function CustomerTrackingPage({ params }: { params: { trackingId:
               </div>
               <div className="pb-4">
                 <p className="text-[10px] font-bold text-slate-400 uppercase">Current Step</p>
-                <p className="text-sm font-medium text-slate-700">Driver is completing nearby deliveries</p>
+                <p className="text-sm font-medium text-slate-700">{currentStepMessage(data.order?.status)}</p>
               </div>
             </div>
             <div className="flex gap-4">

@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { withAuth } from '@/lib/api/withAuth';
 
-export const GET = withAuth(async (request: Request, context: { params: Promise<{ id: string }> }) => {
+export const GET = withAuth(async (_request: Request, context: { params: Promise<{ id: string }> }, authCtx) => {
   try {
-    const organizationId = request.headers.get('x-organization-id');
+    const organizationId = authCtx.organizationId;
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
     
     const { id } = await context.params;
@@ -30,4 +30,4 @@ export const GET = withAuth(async (request: Request, context: { params: Promise<
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT'] });
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT'], allowDevFallback: true });

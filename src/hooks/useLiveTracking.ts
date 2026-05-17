@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { connectSocket, getSocketClient, onSocketStatus, type ConnectionStatus } from '@/lib/socket/client';
 import { safeFetchJson } from '@/lib/http/safeFetch';
 import { logger } from '@/lib/logger';
@@ -18,20 +18,83 @@ type TrackingApiResponse = {
   drivers: TrackingApiDriver[];
 };
 
+type RealtimeDriverLocationPayload = {
+  driverId?: string;
+  location?: {
+    lat?: number | string;
+    lng?: number | string;
+  };
+  lat?: number | string;
+  lng?: number | string;
+  timestamp?: string | number;
+  meta?: {
+    protocolVersion?: string;
+    source?: string;
+    transport?: string;
+  };
+};
+
 type LiveTrackingOptions = {
   enablePollingFallback?: boolean;
   pollingIntervalMs?: number;
 };
 
+function normalizeRealtimeTimestamp(value: string | number | undefined): string {
+  const parsed = new Date(value ?? Date.now());
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString();
+  }
+
+  return new Date().toISOString();
+}
+
 export function useLiveTracking(zoneId?: string, routeId?: string, options?: LiveTrackingOptions) {
   const [liveDrivers, setLiveDrivers] = useState<Record<string, DriverLiveState>>({});
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
+  const lastTimestampByDriverRef = useRef<Record<string, number>>({});
 
   const enablePollingFallback = options?.enablePollingFallback ?? true;
   const pollingIntervalMs = options?.pollingIntervalMs ?? 12_000;
 
+  const mergeDriverUpdates = useCallback((updates: Record<string, DriverLiveState>) => {
+    if (!updates || Object.keys(updates).length === 0) {
+      return;
+    }
+
+    const accepted: Record<string, DriverLiveState> = {};
+
+    for (const [driverId, update] of Object.entries(updates)) {
+      if (!driverId || !update) continue;
+
+      const parsedTimestamp = Number(new Date(update.timestamp).getTime());
+      const nextTs = Number.isFinite(parsedTimestamp) ? parsedTimestamp : Date.now();
+      const prevTs = lastTimestampByDriverRef.current[driverId] ?? 0;
+
+      // Reject stale or duplicate coordinates to keep fallback/socket merges monotonic.
+      if (nextTs <= prevTs) {
+        continue;
+      }
+
+      lastTimestampByDriverRef.current[driverId] = nextTs;
+      accepted[driverId] = {
+        ...update,
+        timestamp: new Date(nextTs).toISOString(),
+      };
+    }
+
+    if (Object.keys(accepted).length === 0) {
+      return;
+    }
+
+    setLiveDrivers((prev) => ({
+      ...prev,
+      ...accepted,
+    }));
+  }, []);
+
   useEffect(() => {
-    if (!enablePollingFallback || status === 'connected') return;
+    if (!enablePollingFallback) return;
+    if (status !== 'disconnected' && status !== 'error') return;
 
     let active = true;
     let authBlocked = false;
@@ -81,10 +144,7 @@ export function useLiveTracking(zoneId?: string, routeId?: string, options?: Liv
         };
       }
 
-      setLiveDrivers((prev) => ({
-        ...prev,
-        ...next,
-      }));
+      mergeDriverUpdates(next);
     };
 
     void fetchTrackingFallback();
@@ -100,10 +160,11 @@ export function useLiveTracking(zoneId?: string, routeId?: string, options?: Liv
         window.clearInterval(intervalId);
       }
     };
-  }, [enablePollingFallback, pollingIntervalMs, status]);
+  }, [enablePollingFallback, mergeDriverUpdates, pollingIntervalMs, status]);
 
   useEffect(() => {
     const activeSocket = connectSocket();
+    setStatus(activeSocket.connected ? 'connected' : 'connecting');
     const removeStatusListener = onSocketStatus((nextStatus) => {
       setStatus(nextStatus);
     });
@@ -122,27 +183,26 @@ export function useLiveTracking(zoneId?: string, routeId?: string, options?: Liv
     let debounceTimer: number | null = null;
 
     const flushUpdates = () => {
-      setLiveDrivers((prev) => ({
-        ...prev,
-        ...updateQueue,
-      }));
+      mergeDriverUpdates(updateQueue);
       // Clear queue
       for (const key in updateQueue) delete updateQueue[key];
       debounceTimer = null;
     };
 
-    const onDriverLocationUpdate = (data: DriverLiveState) => {
-      const lat = Number(data?.location?.lat);
-      const lng = Number(data?.location?.lng);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !data?.driverId) {
-        logger.warn('Skipping malformed socket payload', { payload: data || null });
+    const onDriverLocationUpdate = (payload: RealtimeDriverLocationPayload) => {
+      const driverId = String(payload?.driverId || '').trim();
+      const lat = Number(payload?.location?.lat ?? payload?.lat);
+      const lng = Number(payload?.location?.lng ?? payload?.lng);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !driverId) {
+        logger.warn('Skipping malformed socket payload', { payload: payload || null });
         return;
       }
 
-      updateQueue[data.driverId] = {
-        driverId: data.driverId,
+      updateQueue[driverId] = {
+        driverId,
         location: { lat, lng },
-        timestamp: data.timestamp || new Date().toISOString(),
+        timestamp: normalizeRealtimeTimestamp(payload?.timestamp),
       };
 
       if (!debounceTimer) {
@@ -160,7 +220,7 @@ export function useLiveTracking(zoneId?: string, routeId?: string, options?: Liv
       activeSocket.off('driver:location:update', onDriverLocationUpdate);
       if (debounceTimer) window.clearTimeout(debounceTimer);
     };
-  }, [zoneId, routeId]);
+  }, [mergeDriverUpdates, routeId, zoneId]);
 
   return {
     socket: getSocketClient(),

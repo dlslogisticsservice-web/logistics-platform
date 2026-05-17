@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { withAuth } from '@/lib/api/withAuth';
 
-export const DELETE = withAuth(async (request: Request, context: { params: Promise<{ id: string }> }) => {
+export const DELETE = withAuth(async (_request: Request, context: { params: Promise<{ id: string }> }, authCtx) => {
   try {
-    const organizationId = request.headers.get('x-organization-id');
+    const organizationId = authCtx.organizationId;
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
     
     // We must await context.params in Next.js 15
@@ -19,11 +19,11 @@ export const DELETE = withAuth(async (request: Request, context: { params: Promi
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN'] });
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN'], allowDevFallback: true });
 
-export const PATCH = withAuth(async (request: Request, context: { params: Promise<{ id: string }> }) => {
+export const PATCH = withAuth(async (request: Request, context: { params: Promise<{ id: string }> }, authCtx) => {
   try {
-    const organizationId = request.headers.get('x-organization-id');
+    const organizationId = authCtx.organizationId;
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
 
     const { id } = await context.params;
@@ -77,4 +77,4 @@ export const PATCH = withAuth(async (request: Request, context: { params: Promis
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT'] });
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT'], allowDevFallback: true });

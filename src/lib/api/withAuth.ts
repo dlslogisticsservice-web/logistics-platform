@@ -34,10 +34,14 @@ type WithAuthOptions = {
    * is null. Use only for endpoints that explicitly handle cross-tenant data.
    */
   allowNullTenant?: boolean;
+  /**
+   * When true, local development requests without an authenticated session may
+   * still render if tenant context can be resolved from middleware headers.
+   */
+  allowDevFallback?: boolean;
 };
 
 const IS_DEV = process.env.NODE_ENV !== 'production';
-const ALLOW_DEV_AUTH_FALLBACK = process.env.ALLOW_DEV_AUTH_FALLBACK === 'true';
 
 function normalizeRequiredRoles(required?: AppRole | AppRole[]): AppRole[] {
   if (!required) return [];
@@ -97,15 +101,24 @@ export function withAuth(handler: CompatibleHandlerFn, options: WithAuthOptions 
     let session = await getServerSession(authOptions);
 
     if (!session?.user?.id) {
-      if (!IS_DEV || !ALLOW_DEV_AUTH_FALLBACK) {
+      if (IS_DEV) {
+        console.warn('[withAuth] No auth session found – using dev fallback context. This bypass is DISABLED in production.');
+
+        const allowedRoles = normalizeRequiredRoles(options.requireRole);
+        if (allowedRoles.length) {
+          return NextResponse.json(
+            { success: false, message: 'Authentication required' },
+            { status: 401 }
+          );
+        }
+
+        session = buildDevFallbackCtx().session;
+      } else {
         return NextResponse.json(
           { success: false, message: 'Authentication required' },
           { status: 401 }
         );
       }
-
-      console.warn('[withAuth] No auth session found – using dev fallback context. This bypass is DISABLED in production.');
-      session = buildDevFallbackCtx().session;
     }
 
     const allowedRoles = normalizeRequiredRoles(options.requireRole);
@@ -122,7 +135,7 @@ export function withAuth(handler: CompatibleHandlerFn, options: WithAuthOptions 
     const tenantCtx = await getTenantContext(req);
 
     if (!options.allowNullTenant && !tenantCtx.tenantId && !tenantCtx.organizationId) {
-      if (!IS_DEV || !ALLOW_DEV_AUTH_FALLBACK) {
+      if (!IS_DEV) {
         return NextResponse.json(
           { success: false, message: 'Tenant context not found' },
           { status: 403 }

@@ -34,6 +34,31 @@ type TrackingApiResponse = {
   driverLocation?: { lat: number; lng: number } | null;
 };
 
+type RealtimeDriverPayload = {
+  driverId?: string;
+  location?: {
+    lat?: number | string;
+    lng?: number | string;
+  };
+  lat?: number | string;
+  lng?: number | string;
+  timestamp?: string | number;
+  meta?: {
+    protocolVersion?: string;
+    source?: string;
+    transport?: string;
+  };
+};
+
+function normalizeRealtimeTimestamp(value: string | number | undefined): string {
+  const parsed = new Date(value ?? Date.now());
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString();
+  }
+
+  return new Date().toISOString();
+}
+
 export default function PublicTrackingPage() {
   const [trackingInput, setTrackingInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -46,21 +71,32 @@ export default function PublicTrackingPage() {
     socketCleanupRef.current?.();
 
     const socket = connectSocket();
-    const onLocationUpdate = (loc: { lat?: number; lng?: number }) => {
-      const lat = Number(loc?.lat);
-      const lng = Number(loc?.lng);
+    const onLocationUpdate = (loc: RealtimeDriverPayload | { lat?: number; lng?: number }) => {
+      const payloadDriverId = String((loc as RealtimeDriverPayload)?.driverId ?? '').trim();
+      if (payloadDriverId && payloadDriverId !== driverId) {
+        return;
+      }
+
+      const lat = Number((loc as RealtimeDriverPayload)?.location?.lat ?? (loc as RealtimeDriverPayload)?.lat ?? (loc as { lat?: number }).lat);
+      const lng = Number((loc as RealtimeDriverPayload)?.location?.lng ?? (loc as RealtimeDriverPayload)?.lng ?? (loc as { lng?: number }).lng);
+      const timestamp = normalizeRealtimeTimestamp((loc as RealtimeDriverPayload)?.timestamp);
 
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
        return;
       }
 
+      void timestamp;
       setLiveLocation({ lat, lng });
     };
 
+    socket.on('driver:update', onLocationUpdate);
+    socket.on('driver:location:update', onLocationUpdate);
     socket.on(`location-update-${driverId}`, onLocationUpdate);
      socket.emit('request-driver-status', driverId);
 
     socketCleanupRef.current = () => {
+      socket.off('driver:update', onLocationUpdate);
+      socket.off('driver:location:update', onLocationUpdate);
       socket.off(`location-update-${driverId}`, onLocationUpdate);
     };
   }, []);

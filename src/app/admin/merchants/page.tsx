@@ -62,7 +62,7 @@ export default function MerchantsPage() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/merchants', { cache: 'no-store' });
+      const response = await fetch('/api/admin/merchants', { cache: 'no-store' });
       const payload = await response.json();
       if (!response.ok || !payload?.success) {
         setError(payload?.message || 'Failed to load merchants');
@@ -105,7 +105,7 @@ export default function MerchantsPage() {
 
     setSubmitting(true);
     try {
-      const response = await fetch('/api/merchants', {
+      const response = await fetch('/api/admin/merchants', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -140,7 +140,7 @@ export default function MerchantsPage() {
       setDeletingId(id);
       setError('');
       try {
-        const response = await fetch(`/api/merchants/${id}`, {
+        const response = await fetch(`/api/admin/merchants/${id}`, {
           method: 'DELETE',
         });
         const payload = await response.json();

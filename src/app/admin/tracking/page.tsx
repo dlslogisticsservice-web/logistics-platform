@@ -74,14 +74,19 @@ type RouteCacheEntry = {
 };
 
 type DriverLocationSocketPayload = {
-  driverId: string;
+  driverId?: string;
   location?: {
-    lat: number;
-    lng: number;
+    lat?: number | string;
+    lng?: number | string;
   };
-  lat?: number;
-  lng?: number;
-  timestamp?: string;
+  lat?: number | string;
+  lng?: number | string;
+  timestamp?: string | number;
+  meta?: {
+    protocolVersion?: string;
+    source?: string;
+    transport?: string;
+  };
 };
 
 type RoutingSource = 'osrm' | 'cache' | 'fallback';
@@ -129,6 +134,15 @@ function isFiniteNumber(value: unknown): value is number {
 
 function isValidLatLng(lat: unknown, lng: unknown): lat is number {
   return isFiniteNumber(lat) && isFiniteNumber(lng);
+}
+
+function normalizeRealtimeTimestamp(value: string | number | undefined): string {
+  const parsed = new Date(value ?? Date.now());
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString();
+  }
+
+  return new Date().toISOString();
 }
 
 function getStatusTone(status: string): string {
@@ -604,7 +618,7 @@ export default function TrackingPage() {
         return;
       }
 
-      const timestamp = payload?.timestamp || new Date().toISOString();
+      const timestamp = normalizeRealtimeTimestamp(payload?.timestamp);
       locationQueueRef.current.set(driverId, { lat, lng, timestamp });
       animateMarkerTo(driverId, [lat, lng]);
     };

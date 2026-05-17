@@ -12,11 +12,39 @@ const normalizedAllowedOrigins = allowedOrigins.length > 0 ? allowedOrigins : DE
 
 type DriverLocationPayload = {
   driverId: string;
-  lat: number;
-  lng: number;
+  lat?: number;
+  lng?: number;
+  location?: {
+    lat?: number;
+    lng?: number;
+  };
   zoneId?: string;
   routeId?: string;
-  timestamp?: string;
+  timestamp?: string | number;
+  trackingId?: string;
+  meta?: {
+    protocolVersion?: string;
+    source?: string;
+  };
+};
+
+type CanonicalDriverLocationPayload = {
+  driverId: string;
+  lat: number;
+  lng: number;
+  location: {
+    lat: number;
+    lng: number;
+  };
+  timestamp: string;
+  zoneId?: string;
+  routeId?: string;
+  trackingId?: string;
+  meta: {
+    protocolVersion: "rt.v1";
+    source: string;
+    transport: "socket.io";
+  };
 };
 
 const httpServer = createServer((_, res) => {
@@ -35,14 +63,20 @@ const lastEmitAtByDriver = new Map<string, number>();
 const lastLocationByDriver = new Map<string, { lat: number; lng: number }>();
 
 function shouldBroadcastUpdate(payload: DriverLocationPayload): boolean {
+  const lat = Number(payload.location?.lat ?? payload.lat);
+  const lng = Number(payload.location?.lng ?? payload.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return false;
+  }
+
   const now = Date.now();
   const lastEmitAt = lastEmitAtByDriver.get(payload.driverId) || 0;
   const lastLocation = lastLocationByDriver.get(payload.driverId);
 
   const changed =
     !lastLocation ||
-    Math.abs(lastLocation.lat - payload.lat) > 0.00001 ||
-    Math.abs(lastLocation.lng - payload.lng) > 0.00001;
+    Math.abs(lastLocation.lat - lat) > 0.00001 ||
+    Math.abs(lastLocation.lng - lng) > 0.00001;
 
   if (!changed) {
     return false;
@@ -53,70 +87,71 @@ function shouldBroadcastUpdate(payload: DriverLocationPayload): boolean {
   }
 
   lastEmitAtByDriver.set(payload.driverId, now);
-  lastLocationByDriver.set(payload.driverId, { lat: payload.lat, lng: payload.lng });
+  lastLocationByDriver.set(payload.driverId, { lat, lng });
   return true;
 }
 
-function broadcastDriverLocation(payload: DriverLocationPayload) {
-  const normalized: DriverLocationPayload = {
-    ...payload,
-    timestamp: payload.timestamp || new Date().toISOString(),
-  };
+function normalizeTimestamp(value: string | number | undefined): string {
+  const asDate = new Date(value ?? Date.now());
+  if (!Number.isNaN(asDate.getTime())) {
+    return asDate.toISOString();
+  }
 
-  const normalizedPayload = {
-    driverId: normalized.driverId,
-    location: {
-      lat: normalized.lat,
-      lng: normalized.lng,
+  return new Date().toISOString();
+}
+
+function normalizeIncomingPayload(payload: DriverLocationPayload): CanonicalDriverLocationPayload | null {
+  const driverId = String(payload?.driverId || '').trim();
+  const lat = Number(payload?.location?.lat ?? payload?.lat);
+  const lng = Number(payload?.location?.lng ?? payload?.lng);
+
+  if (!driverId || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return null;
+  }
+
+  return {
+    driverId,
+    lat,
+    lng,
+    location: { lat, lng },
+    timestamp: normalizeTimestamp(payload.timestamp),
+    zoneId: payload.zoneId,
+    routeId: payload.routeId,
+    trackingId: payload.trackingId,
+    meta: {
+      protocolVersion: "rt.v1",
+      source: payload.meta?.source || "socket-server",
+      transport: "socket.io",
     },
-    timestamp: normalized.timestamp,
-    zoneId: normalized.zoneId,
-    routeId: normalized.routeId,
   };
+}
+
+function broadcastDriverLocation(payload: DriverLocationPayload) {
+  const normalizedPayload = normalizeIncomingPayload(payload);
+  if (!normalizedPayload) {
+    return;
+  }
 
   // New canonical event for tracking clients.
   io.emit("driver:update", normalizedPayload);
   // Backward compatibility with existing listeners.
   io.emit("driver:location:update", normalizedPayload);
 
-  io.to(`driver:${normalized.driverId}`).emit("driver:update", {
-    driverId: normalized.driverId,
-    location: {
-      lat: normalized.lat,
-      lng: normalized.lng,
-    },
-    timestamp: normalized.timestamp,
-  });
+  io.to(`driver:${normalizedPayload.driverId}`).emit("driver:update", normalizedPayload);
 
-  io.to(`driver:${normalized.driverId}`).emit("driver:location:update", {
-    driverId: normalized.driverId,
-    location: {
-      lat: normalized.lat,
-      lng: normalized.lng,
-    },
-    timestamp: normalized.timestamp,
-  });
+  io.to(`driver:${normalizedPayload.driverId}`).emit("driver:location:update", normalizedPayload);
 
-  if (normalized.zoneId) {
-    io.to(`zone:${normalized.zoneId}`).emit("zone:driver:update", {
-      driverId: normalized.driverId,
-      location: {
-        lat: normalized.lat,
-        lng: normalized.lng,
-      },
-      timestamp: normalized.timestamp,
-    });
+  // Legacy channels kept for compatibility while clients migrate.
+  io.emit(`location-update-${normalizedPayload.driverId}`, normalizedPayload);
+  io.emit("driver-location-update", normalizedPayload);
+  io.emit("admin-global-location-update", normalizedPayload);
+
+  if (normalizedPayload.zoneId) {
+    io.to(`zone:${normalizedPayload.zoneId}`).emit("zone:driver:update", normalizedPayload);
   }
 
-  if (normalized.routeId) {
-    io.to(`route:${normalized.routeId}`).emit("route:location:update", {
-      driverId: normalized.driverId,
-      location: {
-        lat: normalized.lat,
-        lng: normalized.lng,
-      },
-      timestamp: normalized.timestamp,
-    });
+  if (normalizedPayload.routeId) {
+    io.to(`route:${normalizedPayload.routeId}`).emit("route:location:update", normalizedPayload);
   }
 }
 
@@ -139,15 +174,38 @@ io.on("connection", (socket) => {
   });
 
   socket.on("driver:location", (incoming: DriverLocationPayload) => {
-    if (!incoming?.driverId || !Number.isFinite(incoming?.lat) || !Number.isFinite(incoming?.lng)) {
+    if (!incoming?.driverId) {
       return;
     }
 
-    if (!shouldBroadcastUpdate(incoming)) {
+    const normalized = normalizeIncomingPayload(incoming);
+    if (!normalized) {
       return;
     }
 
-    broadcastDriverLocation(incoming);
+    if (!shouldBroadcastUpdate(normalized)) {
+      return;
+    }
+
+    broadcastDriverLocation(normalized);
+  });
+
+  // Legacy inbound event kept for backward compatibility.
+  socket.on("driver-location-update", (incoming: DriverLocationPayload) => {
+    if (!incoming?.driverId) {
+      return;
+    }
+
+    const normalized = normalizeIncomingPayload(incoming);
+    if (!normalized) {
+      return;
+    }
+
+    if (!shouldBroadcastUpdate(normalized)) {
+      return;
+    }
+
+    broadcastDriverLocation(normalized);
   });
 
   socket.on("disconnect", (reason) => {

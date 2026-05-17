@@ -29,7 +29,7 @@ export default function MerchantStatementPage({ params }: { params: Promise<{ id
       if (!resolvedParams?.id) return;
       const fetchStatement = async () => {
          try {
-            const res = await fetch(`/api/merchants`);
+            const res = await fetch(`/api/admin/merchants`);
             const data = await res.json();
             if (data.success) {
                const targetMerchant = data.data.find((m: any) => m.id === resolvedParams.id);

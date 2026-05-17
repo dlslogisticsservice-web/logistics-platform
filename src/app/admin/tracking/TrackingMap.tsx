@@ -33,10 +33,25 @@ interface DriverLocationUpdatePayload {
   driverId?: string;
   lat?: number | string;
   lng?: number | string;
+  timestamp?: string | number;
+  meta?: {
+    protocolVersion?: string;
+    source?: string;
+    transport?: string;
+  };
   location?: {
     lat?: number | string;
     lng?: number | string;
   };
+}
+
+function normalizeRealtimeTimestamp(value: string | number | undefined): string {
+  const parsed = new Date(value ?? Date.now());
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString();
+  }
+
+  return new Date().toISOString();
 }
 
 interface OrderMarker {
@@ -242,6 +257,7 @@ export default function TrackingMap({
       const driverId = String(payload?.driverId ?? '').trim();
       const lat = Number(payload?.location?.lat ?? payload?.lat);
       const lng = Number(payload?.location?.lng ?? payload?.lng);
+      const timestamp = normalizeRealtimeTimestamp(payload?.timestamp);
 
       if (!driverId || !Number.isFinite(lat) || !Number.isFinite(lng)) {
         return;
@@ -251,11 +267,18 @@ export default function TrackingMap({
         ...prev,
         [driverId]: { lat, lng },
       }));
+
+      // Keep inline log parity across canonical and legacy transport payloads.
+      void timestamp;
     };
 
+    socket.on('driver:update', onDriverLocationUpdate);
+    socket.on('driver:location:update', onDriverLocationUpdate);
     socket.on('driver-location-update', onDriverLocationUpdate);
 
     return () => {
+      socket.off('driver:update', onDriverLocationUpdate);
+      socket.off('driver:location:update', onDriverLocationUpdate);
       socket.off('driver-location-update', onDriverLocationUpdate);
     };
   }, []);

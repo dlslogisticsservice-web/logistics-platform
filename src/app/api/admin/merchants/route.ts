@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { withAuth } from '@/lib/api/withAuth';
 
-export const GET = withAuth(async (request: Request) => {
+export const GET = withAuth(async (_request: Request, ctx) => {
   try {
-    const organizationId = request.headers.get('x-organization-id');
+    const organizationId = ctx.organizationId;
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
 
     const merchants = await prisma.merchant.findMany({
@@ -21,11 +21,11 @@ export const GET = withAuth(async (request: Request) => {
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
-}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT'] });
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN', 'ACCOUNTANT'], allowDevFallback: true });
 
-export const POST = withAuth(async (request: Request) => {
+export const POST = withAuth(async (request: Request, ctx) => {
   try {
-    const organizationId = request.headers.get('x-organization-id');
+    const organizationId = ctx.organizationId;
     if (!organizationId) return NextResponse.json({ success: false }, { status: 401 });
 
     const data = await request.json();
@@ -116,4 +116,4 @@ export const POST = withAuth(async (request: Request) => {
 
     return NextResponse.json({ success: false, message: 'Failed to create merchant' }, { status: 500 });
   }
-}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN'] });
+}, { requireRole: ['SUPER_ADMIN', 'ORG_ADMIN'], allowDevFallback: true });

@@ -39,7 +39,10 @@ export default function SettlementsPage() {
   return (
     <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
       <h1 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 900, color: 'var(--text)' }}>التسويات المالية</h1>
-      <p style={{ margin: '0 0 24px', color: 'var(--muted)', fontSize: 13 }}>كشف حساب {data.merchant?.companyName}</p>
+      <p style={{ margin: '0 0 10px', color: 'var(--muted)', fontSize: 13 }}>كشف حساب {data.merchant?.companyName}</p>
+      <div style={{ borderLeft: '4px solid #22c55e', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: '14px 18px', marginBottom: 24 }}>
+        <p style={{ margin: 0, color: 'var(--muted)', fontSize: 13, lineHeight: 1.7 }}>تابع هنا رصيد الحساب، إجمالي COD المحصّل، والتسويات الأخيرة بشكل مباشر. حافظ على نظرة سريعة على حالة الدفع والأوردرات المكتملة.</p>
+      </div>
 
       {/* Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 24 }}>

@@ -1,6 +1,5 @@
 'use client';
-
-import { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';import { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, Filter, RefreshCw, Plus, Eye } from 'lucide-react';
 
 type Order = {
@@ -99,15 +98,18 @@ export default function MerchantOrdersPage() {
   return (
     <div style={{ padding: 24, maxWidth: 1100, margin: '0 auto' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: 'var(--text)' }}>أوردراتي</h1>
-          <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 13 }}>{total} أوردر إجمالاً</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: 'var(--text)' }}>أوردراتي</h1>
+          <p style={{ margin: '6px 0 0', color: 'var(--muted)', fontSize: 13 }}>{total} أوردر إجمالاً · صفحة {page} من {totalPages || 1}</p>
         </div>
-        <a href="/merchant/orders/new"
-          style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--primary)', color: '#fff', textDecoration: 'none', borderRadius: 12, padding: '10px 16px', fontWeight: 700, fontSize: 13 }}>
+        <Link href="/merchant/orders/new"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--primary)', color: '#fff', textDecoration: 'none', borderRadius: 14, padding: '12px 18px', fontWeight: 700, fontSize: 13 }}>
           <Plus size={16} /> أوردر جديد
-        </a>
+        </Link>
+      </div>
+      <div style={{ borderRadius: 18, border: '1px solid var(--border)', background: 'var(--card)', padding: 16, marginBottom: 16 }}>
+        <p style={{ margin: 0, color: 'var(--muted)', fontSize: 13 }}>يمكنك البحث عن الأوردرات، تصفية الحالة، أو تحديث القائمة للعرض السريع.</p>
       </div>
 
       {/* Filters */}
@@ -116,7 +118,7 @@ export default function MerchantOrdersPage() {
           <Search size={14} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
           <input value={search} onChange={e => setSearch(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && void fetchOrders()}
-            placeholder="بحث بالاسم أو الهاتف أو Tracking ID..."
+            placeholder="بحث بالاسم أو الهاتف أو رقم التتبع..."
             style={{ width: '100%', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '10px 36px 10px 12px', color: 'var(--text)', fontSize: 13, boxSizing: 'border-box' as const }} />
         </div>
         <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}
@@ -152,7 +154,7 @@ export default function MerchantOrdersPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ background: 'var(--background)', borderBottom: '1px solid var(--border)' }}>
-                  {['Tracking ID', 'العميل', 'الهاتف', 'العنوان', 'COD', 'السائق', 'الحالة', 'التاريخ', ''].map(h => (
+                  {['رقم التتبع', 'العميل', 'الهاتف', 'العنوان', 'COD', 'السائق', 'الحالة', 'التاريخ', ''].map(h => (
                     <th key={h} style={{ padding: '11px 14px', textAlign: 'right', fontWeight: 700, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
@@ -175,10 +177,10 @@ export default function MerchantOrdersPage() {
                       {new Date(o.createdAt).toLocaleDateString('ar-EG')}
                     </td>
                     <td style={{ padding: '11px 14px' }}>
-                      <a href={`/merchant/orders/${o.id}`}
+                      <Link href={`/merchant/orders/${o.id}`}
                         style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--primary)', fontSize: 12, fontWeight: 700, textDecoration: 'none' }}>
                         <Eye size={13} /> تفاصيل
-                      </a>
+                      </Link>
                     </td>
                   </tr>
                 ))}

@@ -11,11 +11,45 @@ const GPS_MS = 30_000;
 const SL: Record<string,string> = { CREATED:"جديد", CONFIRMED:"مؤكد", ASSIGNED:"معيّن", HANDED_TO_DRIVER:"سُلِّم للسائق", PICKUP_CONFIRMED:"تم تأكيد الاستلام", PICKED_UP:"تم الاستلام", IN_TRANSIT:"في الطريق", OUT_FOR_DELIVERY:"خرج للتوصيل", DELIVERED:"تم التوصيل", FAILED:"فشل", FAILED_DELIVERY:"فشل التوصيل", DELIVERY_REJECTED:"رُفض التوصيل" };
 const SC: Record<string,string> = { ASSIGNED:"#276EF1", HANDED_TO_DRIVER:"#276EF1", PICKUP_CONFIRMED:"#7356BF", PICKED_UP:"#7356BF", IN_TRANSIT:"#6366F1", OUT_FOR_DELIVERY:"#05944F", DELIVERED:"#05944F", FAILED:"#E11900", FAILED_DELIVERY:"#E11900", DELIVERY_REJECTED:"#E11900" };
 const NL: Record<string,string> = { ASSIGNED:"استلمت الطرد", HANDED_TO_DRIVER:"تأكيد استلام الشحنة", PICKUP_CONFIRMED:"خرجت للتوصيل", PICKED_UP:"في الطريق", IN_TRANSIT:"خرجت للتوصيل", OUT_FOR_DELIVERY:"تم التوصيل" };
+const STATUS_ICONS: Record<string,string> = { ASSIGNED:"📌", HANDED_TO_DRIVER:"📤", PICKUP_CONFIRMED:"🚚", PICKED_UP:"📦", IN_TRANSIT:"🛣️", OUT_FOR_DELIVERY:"🚨", DELIVERED:"✅", FAILED:"❌", FAILED_DELIVERY:"⚠️", DELIVERY_REJECTED:"⛔" };
 const DRIVER_ACTION_PRIORITY = ["PICKUP_CONFIRMED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED"] as const;
+
+const STATUS_STEPS = [
+  { id: "PICKED_UP", label: "استلام الشحنة" },
+  { id: "IN_TRANSIT", label: "في الطريق" },
+  { id: "OUT_FOR_DELIVERY", label: "خرج للتوصيل" },
+  { id: "DELIVERED", label: "تم التوصيل" },
+];
 
 function getPrimaryDriverNextStatus(status: string): string | null {
   const allowed = getAllowedNextStatuses(normalizeShipmentStatus(status));
   return DRIVER_ACTION_PRIORITY.find((candidate) => allowed.includes(candidate)) || null;
+}
+
+function getStatusStepIndex(status: string) {
+  return STATUS_STEPS.findIndex((item) => item.id === status);
+}
+
+function getStatusProgress(status: string) {
+  const index = getStatusStepIndex(status);
+  return STATUS_STEPS.map((step, idx) => ({
+    ...step,
+    active: idx <= index,
+    current: idx === index,
+  }));
+}
+
+function sanitizePhone(phone: string) {
+  return phone.replace(/[^0-9+]/g, '');
+}
+
+async function copyToClipboard(value: string, callback: (label: string) => void) {
+  try {
+    await navigator.clipboard.writeText(value);
+    callback('✅ تم نسخ العنوان');
+  } catch {
+    callback('❌ فشل نسخ العنوان');
+  }
 }
 
 const STEPS = [
@@ -307,32 +341,77 @@ export default function DriverApp() {
 
   /* ORDER DETAIL */
   if (selected) {
-    const ns=getPrimaryDriverNextStatus(selected.status),nl=NL[selected.status],col=SC[selected.status]||G.muted;
+    const ns = getPrimaryDriverNextStatus(selected.status);
+    const nl = NL[selected.status];
+    const col = SC[selected.status] || G.muted;
+    const progress = getStatusProgress(selected.status);
+    const statusIcon = STATUS_ICONS[selected.status] || "•";
+    const whatsappPhone = sanitizePhone(selected.customerPhone);
+
     return (
-      <div style={STY.page}>
+      <div style={{...STY.page, paddingBottom: 120}}>
         <style>{`@keyframes su{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}} @keyframes spin{to{transform:rotate(360deg)}}`}</style>
         <div style={STY.hdr}>
-          <button onClick={()=>{setSelected(null);setFailForm(false);setPhotoForm(false);setPhoto(null);setMsg("");}} style={{background:G.card2,border:"none",borderRadius:10,padding:"8px 16px",color:G.text,cursor:"pointer",fontWeight:700,fontSize:13}}>← رجوع</button>
-          <span style={{fontFamily:"monospace",color:G.blue,fontWeight:700,fontSize:12}}>{selected.trackingId}</span>
-          <span style={{background:col+"30",color:col,borderRadius:20,padding:"4px 12px",fontSize:11,fontWeight:700}}>{SL[selected.status]||selected.status}</span>
+          <button onClick={()=>{setSelected(null);setFailForm(false);setPhotoForm(false);setPhoto(null);setMsg("");}} style={{background:G.card2,border:"none",borderRadius:14,padding:"10px 16px",color:G.text,cursor:"pointer",fontWeight:700,fontSize:13}}>← رجوع</button>
+          <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6}}>
+            <span style={{fontSize:11,color:G.muted}}>شحنة #{selected.id.slice(0,8)}</span>
+            <span style={{fontFamily:"monospace",color:G.blue,fontWeight:800,fontSize:13,letterSpacing:0.5}}>{selected.trackingId}</span>
+            <span style={{background:col+"16",color:col,borderRadius:18,padding:"6px 12px",fontSize:12,fontWeight:700,display:"inline-flex",alignItems:"center",gap:6}}>{statusIcon} {SL[selected.status]||selected.status}</span>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:6}}>
+            <span style={{fontSize:12,color:G.muted}}>{selected.customerPhone}</span>
+          </div>
         </div>
         <div style={{padding:16,animation:"su 0.3s ease both"}}>
-          <div style={STY.card}>
-            <p style={{color:G.muted,fontSize:11,margin:"0 0 4px",fontWeight:700,textTransform:"uppercase" as const}}>العميل</p>
-            <p style={{fontSize:20,fontWeight:800,margin:"0 0 14px"}}>{selected.customerName}</p>
-            <a href={`tel:${selected.customerPhone}`} style={{display:"flex",alignItems:"center",gap:8,background:"#05944F20",border:"1px solid #05944F40",borderRadius:12,padding:"12px 16px",color:"#34D399",textDecoration:"none",fontWeight:700,marginBottom:10,justifyContent:"center"}}>
-              📞 {selected.customerPhone}
-            </a>
-            <a href={`https://maps.google.com/?q=${encodeURIComponent(selected.deliveryAddress)}`} target="_blank" rel="noopener noreferrer" style={{display:"flex",alignItems:"center",gap:8,background:`${G.blue}20`,border:`1px solid ${G.blue}40`,borderRadius:12,padding:"12px 16px",color:"#60A5FA",textDecoration:"none",fontWeight:700,justifyContent:"center"}}>
-              📍 افتح في الخريطة
-            </a>
-            <p style={{color:G.muted,fontSize:13,margin:"10px 0 0",textAlign:"center"}}>{selected.deliveryAddress}</p>
+          <div style={{...STY.card,borderLeft:`5px solid ${col}`,padding:18}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12,flexWrap:"wrap"}}>
+              <div style={{flex:1,minWidth:0}}>
+                <p style={{color:G.muted,fontSize:11,margin:"0 0 6px",fontWeight:700,textTransform:"uppercase" as const}}>العميل</p>
+                <p style={{fontSize:22,fontWeight:900,margin:"0 0 10px"}}>{selected.customerName}</p>
+                <p style={{color:G.muted,fontSize:13,margin:"0 6px 8px",fontWeight:700}}>📍 {selected.governorate || "المنطقة غير محددة"}</p>
+                <p style={{color:G.muted,fontSize:14,margin:0,lineHeight:1.75}}>{selected.deliveryAddress}</p>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",gap:10,alignItems:"flex-end"}}>
+                <span style={{background:col+"16",color:col,borderRadius:18,padding:"7px 14px",fontSize:12,fontWeight:800,display:"inline-flex",alignItems:"center",gap:6}}>{selected.codAmount>0?"💰 COD":"✅"} {selected.codAmount>0?`${selected.codAmount.toLocaleString()} EGP`:"بدون COD"}</span>
+                <span style={{color:G.muted,fontSize:12,whiteSpace:"nowrap"}}>رقم الطلب #{selected.id.slice(0, 8)}</span>
+              </div>
+            </div>
+            <div style={{display:"flex",gap:8,marginTop:18,overflowX:"auto",paddingBottom:2}}>
+              {progress.map((step) => (
+                <div key={step.id} style={{flex:"1 0 auto",minWidth:110,background:step.active?G.card2:G.bg,borderRadius:14,padding:"12px 14px",border:step.current?`1px solid ${col}`:"1px solid transparent"}}>
+                  <p style={{fontSize:12,color:step.active?G.text:G.muted,margin:0,fontWeight:700}}>{step.label}</p>
+                  <div style={{height:6,marginTop:8,borderRadius:6,background:step.active?col+"40":G.border}} />
+                </div>
+              ))}
+            </div>
           </div>
-          {selected.codAmount>0&&<div style={{...STY.card,background:"#0f1730",borderColor:"#3B82F640"}}><p style={{color:"#3B82F6",fontSize:12,margin:"0 0 4px",fontWeight:700}}>💰 مبلغ التحصيل</p><p style={{fontSize:32,fontWeight:900,color:"#60A5FA",margin:0}}>{selected.codAmount.toLocaleString()} <span style={{fontSize:16}}>EGP</span></p></div>}
-          {selected.notes&&<div style={{...STY.card,background:`${G.blue}10`,borderColor:`${G.blue}30`}}><p style={{color:"#93C5FD",fontSize:13,margin:"0 0 4px",fontWeight:700}}>📝 ملاحظات</p><p style={{margin:0,fontSize:14}}>{selected.notes}</p></div>}
-          {msg&&<div style={{background:msg.startsWith("❌")?"#2D0A0A":"#062314",border:`1px solid ${msg.startsWith("❌")?G.red:G.green}`,borderRadius:14,padding:"12px 16px",marginBottom:12,textAlign:"center",fontWeight:700,color:msg.startsWith("❌")?"#FCA5A5":"#6EE7B7"}}>{msg}</div>}
-          {ns==="DELIVERED"&&!photoForm?(<button onClick={()=>setPhotoForm(true)} style={{...STY.btn,background:G.green,color:"#fff",marginBottom:12}}>✅ تأكيد التوصيل</button>)
-          :photoForm?(
+          {selected.codAmount > 0 && (
+            <div style={{...STY.card,background:"#0f1730",borderColor:"#3B82F640"}}>
+              <p style={{color:"#3B82F6",fontSize:12,margin:"0 0 4px",fontWeight:700}}>💰 مبلغ التحصيل</p>
+              <p style={{fontSize:32,fontWeight:900,color:"#60A5FA",margin:0}}>{selected.codAmount.toLocaleString()} <span style={{fontSize:16}}>EGP</span></p>
+            </div>
+          )}
+
+          <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10,marginTop:14}}>
+            <a href={`tel:${selected.customerPhone}`} style={{...STY.btn,background:G.card2,color:G.text,fontWeight:700,fontSize:14,padding:"16px",minHeight:52,display:"inline-flex",justifyContent:"center",alignItems:"center",gap:8,borderRadius:16}}>📞 اتصال</a>
+            <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer" style={{...STY.btn,background:"#25D366",color:"#fff",fontWeight:700,fontSize:14,padding:"16px",minHeight:52,display:"inline-flex",justifyContent:"center",alignItems:"center",gap:8,borderRadius:16}}>💬 واتساب</a>
+            <button onClick={()=>copyToClipboard(selected.deliveryAddress, setMsg)} style={{...STY.btn,background:G.card2,color:G.text,fontWeight:700,fontSize:14,padding:"16px",minHeight:52,display:"inline-flex",justifyContent:"center",alignItems:"center",gap:8,borderRadius:16}}>📋 نسخ العنوان</button>
+            <a href={`https://maps.google.com/?q=${encodeURIComponent(selected.deliveryAddress)}`} target="_blank" rel="noopener noreferrer" style={{...STY.btn,background:G.blue,color:"#fff",fontWeight:700,fontSize:14,padding:"16px",minHeight:52,display:"inline-flex",justifyContent:"center",alignItems:"center",gap:8,borderRadius:16}}>🗺️ افتح الخريطة</a>
+          </div>
+
+          {selected.notes && (
+            <div style={{...STY.card,background:G.card2,marginTop:14}}>
+              <p style={{color:G.muted,fontSize:12,margin:"0 0 8px",fontWeight:700}}>ملاحظات الطلب</p>
+              <p style={{margin:0,fontSize:14,lineHeight:1.7}}>{selected.notes}</p>
+            </div>
+          )}
+
+          {msg && (
+            <div style={{background:msg.startsWith("❌")?"#2D0A0A":"#062314",border:`1px solid ${msg.startsWith("❌")?G.red:G.green}`,borderRadius:14,padding:"12px 16px",marginTop:14,textAlign:"center",fontWeight:700,color:msg.startsWith("❌")?"#FCA5A5":"#6EE7B7"}}>{msg}</div>
+          )}
+          {ns==="DELIVERED"&&!photoForm?(
+            <button onClick={()=>setPhotoForm(true)} style={{...STY.btn,background:G.green,color:"#fff",marginBottom:12,padding:"16px",fontSize:15,fontWeight:800,borderRadius:16}}>✅ تأكيد التوصيل</button>
+          ) : photoForm ? (
             <div style={STY.card}>
               <p style={{color:"#34D399",fontWeight:800,margin:"0 0 12px"}}>📸 تأكيد التوصيل</p>
               <button onClick={()=>fileRef.current?.click()} style={{...STY.btn,background:photo?"#062314":G.card2,color:photo?"#34D399":G.muted,border:`1px solid ${photo?G.green:G.border}`,marginBottom:10,fontSize:14}}>
@@ -347,7 +426,7 @@ export default function DriverApp() {
             </div>
           ):ns&&nl?(<button onClick={()=>doUpdate(selected.id,ns)} disabled={updating} style={{...STY.btn,background:G.blue,color:"#fff",marginBottom:12,opacity:updating?0.6:1}}>{updating?"⏳ جاري...":nl}</button>):null}
           {selected.status==="OUT_FOR_DELIVERY"&&!photoForm&&(!failForm?(
-            <button onClick={()=>setFailForm(true)} style={{...STY.btn,background:"#2D0A0A",color:"#FCA5A5",border:`1px solid ${G.red}50`}}>❌ فشل التوصيل</button>
+            <button onClick={()=>setFailForm(true)} style={{...STY.btn,background:"#2D0A0A",color:"#FCA5A5",border:`1px solid ${G.red}50`,padding:"16px",fontSize:15,fontWeight:800,borderRadius:16}}>❌ فشل التوصيل</button>
           ):(
             <div style={STY.card}>
               <p style={{color:"#FCA5A5",fontWeight:800,margin:"0 0 12px"}}>سبب عدم التوصيل</p>
@@ -407,16 +486,16 @@ export default function DriverApp() {
       <div style={{padding:16,animation:"su 0.4s ease both"}}>
         {gpsErr&&<div style={{background:"#2D0A0A",border:`1px solid ${G.red}50`,borderRadius:14,padding:"10px 14px",marginBottom:12,fontSize:13,color:"#FCA5A5",display:"flex",alignItems:"center",gap:8}}>⚠️ {gpsErr}<button onClick={startGPS} style={{marginRight:"auto",background:G.red,border:"none",borderRadius:8,padding:"4px 10px",color:"#fff",cursor:"pointer",fontSize:11,fontWeight:700}}>إعادة</button></div>}
 
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:18}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:10,marginBottom:18}}>
           {[{label:"نشطة",value:active.length,color:G.blue},{label:"تم",value:done.filter(o=>o.status==="DELIVERED").length,color:G.green},{label:"فشل",value:done.filter(o=>o.status==="FAILED").length,color:G.red}].map(s=>(
-            <div key={s.label} style={{background:s.color+"18",border:`1px solid ${s.color}30`,borderRadius:16,padding:"14px 10px",textAlign:"center"}}>
+            <div key={s.label} style={{background:s.color+"18",border:`1px solid ${s.color}30`,borderRadius:18,padding:"16px 14px",textAlign:"center",minHeight:108,display:"flex",flexDirection:"column",justifyContent:"center",gap:6}}>
               <p style={{fontSize:28,fontWeight:900,margin:0,color:s.color}}>{s.value}</p>
-              <p style={{fontSize:11,color:G.muted,margin:"3px 0 0"}}>{s.label}</p>
+              <p style={{fontSize:12,color:G.muted,margin:0,letterSpacing:"0.02em"}}>{s.label}</p>
             </div>
           ))}
         </div>
 
-        <button onClick={fetchOrders} disabled={loading} style={{...STY.btn,background:G.card,color:G.muted,border:`1px solid ${G.border}`,padding:"11px",marginBottom:16,fontSize:13,opacity:loading?0.6:1}}>
+        <button onClick={fetchOrders} disabled={loading} style={{...STY.btn,background:G.card,color:G.muted,border:`1px solid ${G.border}`,padding:"14px",marginBottom:16,fontSize:14,opacity:loading?0.6:1}}>
           {loading?<><span style={{width:14,height:14,border:"2px solid currentColor",borderTopColor:"transparent",borderRadius:"50%",display:"inline-block",animation:"spin 0.6s linear infinite"}}/> جاري...</>:"🔄 تحديث الأوردرات"}
         </button>
 
@@ -424,22 +503,30 @@ export default function DriverApp() {
           <div style={{textAlign:"center",padding:"48px 20px",color:G.muted}}>
             <div style={{fontSize:52,marginBottom:12,opacity:.35}}>📭</div>
             <p style={{fontSize:16,fontWeight:700,color:G.text}}>لا توجد أوردرات نشطة</p>
-            <p style={{fontSize:13}}>ستظهر الأوردرات المعيّنة لك هنا</p>
+            <p style={{fontSize:13,marginTop:6}}>ستظهر الأوردرات المعيّنة لك هنا. اضغط تحديث للبحث مجدداً.</p>
           </div>
         ):active.map((o,i)=>{
           const col=SC[o.status]||G.muted;
+          const urgent = o.status.startsWith("FAILED") || o.status === "DELIVERY_REJECTED";
           return (
-            <div key={o.id} onClick={()=>setSelected(o)} style={{background:G.card,border:`1px solid ${G.border}`,borderRadius:18,padding:16,marginBottom:10,cursor:"pointer",borderRight:`4px solid ${col}`,animation:`su 0.3s ease ${i*0.05}s both`}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
-                <span style={{fontWeight:800,fontSize:15}}>{o.customerName}</span>
-                <span style={{background:col+"25",color:col,borderRadius:20,padding:"3px 10px",fontSize:11,fontWeight:700}}>{SL[o.status]||o.status}</span>
+            <div key={o.id} onClick={()=>setSelected(o)} style={{background:G.card,border:`1px solid ${urgent?G.red: G.border}`,borderRadius:20,padding:18,marginBottom:12,cursor:"pointer",borderRight:`5px solid ${urgent?G.red:col}`,animation:`su 0.3s ease ${i*0.05}s both`}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10,flexWrap:"wrap"}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <p style={{fontSize:16,fontWeight:900,margin:0,lineHeight:1.3}}>{o.customerName}</p>
+                  <p style={{color:G.muted,fontSize:13,margin:"8px 0 0",overflowWrap:"anywhere"}}>📍 {o.governorate || o.deliveryAddress}</p>
+                </div>
+                <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:6}}>
+                  <span style={{background:col+"18",color:urgent?G.red:col,borderRadius:18,padding:"6px 12px",fontSize:11,fontWeight:700,display:"inline-flex",alignItems:"center",gap:6}}>{STATUS_ICONS[o.status]||"•"} {SL[o.status]||o.status}</span>
+                  <span style={{fontSize:11,color:G.muted,fontFamily:"monospace"}}>#{i+1}</span>
+                </div>
               </div>
-              <p style={{color:G.muted,fontSize:13,margin:"0 0 8px"}}>📍 {o.deliveryAddress}</p>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                <span style={{fontSize:11,color:G.muted,fontFamily:"monospace"}}>{o.trackingId}</span>
-                {o.codAmount>0&&<span style={{color:"#3B82F6",fontWeight:800,fontSize:14}}>💰 {o.codAmount.toLocaleString()} EGP</span>}
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:14}}>
+                <span style={{fontSize:12,color:G.muted,fontFamily:"monospace"}}>{o.trackingId}</span>
+                <span style={{background:o.codAmount>0?"#EFF6FF":"transparent",color:o.codAmount>0?"#1D4ED8":G.muted,fontWeight:800,fontSize:13,borderRadius:16,padding:o.codAmount>0?"8px 12px":"0"}}>{o.codAmount>0?`💰 ${o.codAmount.toLocaleString()} EGP`:"بدون COD"}</span>
               </div>
-              {NL[o.status]&&<div style={{marginTop:10,background:`${G.blue}15`,borderRadius:10,padding:"8px 12px",color:"#93C5FD",fontSize:13,fontWeight:600,textAlign:"center"}}>اضغط: {NL[o.status]}</div>}
+              {NL[o.status]&&(
+                <div style={{marginTop:12,background:`${G.blue}15`,borderRadius:14,padding:"10px 12px",color:"#2563EB",fontSize:13,fontWeight:700,textAlign:"center"}}>{STATUS_ICONS[o.status]||"➡️"} اضغط للتحديث</div>
+              )}
             </div>
           );
         })}

@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import Image from "next/image";
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -21,7 +22,7 @@ const NAV = [
 export default function MerchantLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router   = useRouter();
-  const { theme, setTheme, resolvedTheme } = useTheme();
+  const { setTheme, resolvedTheme } = useTheme();
   const { language, setLanguage } = useTranslation();
   const [session, setSession]   = useState<MerchantSession | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -36,7 +37,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
       else if (pathname !== "/merchant/login") router.push("/merchant/login");
     } catch { router.push("/merchant/login"); }
     finally { setChecking(false); }
-  }, [pathname]);
+  }, [pathname, router]);
 
   function logout() {
     localStorage.removeItem("dls_merchant_session");
@@ -45,6 +46,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
 
   const isAr = language === "ar";
   const isDark = mounted ? resolvedTheme === "dark" : false;
+  const mainClassName = isAr ? 'page-enter md:mr-[220px] md:ml-0' : 'page-enter md:ml-[220px] md:mr-0';
   const t = (en: string, ar: string) => isAr ? ar : en;
 
   if (checking) return (
@@ -169,8 +171,7 @@ export default function MerchantLayout({ children }: { children: React.ReactNode
       )}
 
       {/* Main content */}
-      <main className="page-enter md:mr-0" style={{ flex: 1, marginLeft: isAr ? 0 : 0, marginRight: isAr ? 0 : 0, paddingTop: 56 }}
-        style={{ flex: 1, paddingTop: 56, marginLeft: isAr ? 0 : 220, marginRight: isAr ? 220 : 0 }}>
+      <main className={mainClassName} style={{ flex: 1, paddingTop: 56 }}>
         {children}
       </main>
 
